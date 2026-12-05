@@ -122,6 +122,42 @@ function preparePage(service: LogisticsServiceContent) {
   }
   body = markTextElement(body, service.detailHeading, "h2", "white");
 
+  // Per-service photos (ocean first): swap the scraped MIMCO platform images
+  // for this service's own photos. Runs before the /scraped-preview rewrite
+  // below, so the raw scraped filenames are the match targets.
+  if (service.images) {
+    const img = service.images;
+    const swap = (from: string, to: string) => {
+      body = body.replaceAll(from, to);
+    };
+    swap("images/Mimco-platform-presentation-de-la-plateforme-investisseur.jpg--1920x1080-c.jpg", img.hero);
+    swap("images/Mimco-platform-presentation-de-la-plateforme-investisseur.jpg--375x812-c.jpg", img.hero);
+    swap("images/investisseur-telephone-ordinateur-bar-mimco-platform-1310x1720-c.jpg", img.capabilities[0]);
+    swap("images/investisseur-telephone-ordinateur-bar-mimco-platform-640x840-c.jpg", img.capabilities[0]);
+    swap("images/acces-immobilier-institutionnel-icone-mimco-1310x1720-c.jpg", img.capabilities[1]);
+    swap("images/acces-immobilier-institutionnel-icone-mimco-640x840-c.jpg", img.capabilities[1]);
+    swap("images/documents-centralises-icone-mimco-1310x1720-c.jpg", img.capabilities[2]);
+    swap("images/documents-centralises-icone-mimco-640x840-c.jpg", img.capabilities[2]);
+    swap("images/48-notre-dame-victoire-club-deal-mimco-platform.jpg", img.optionsBanner);
+    swap('alt="Club Deal - Paris"', 'alt="Container space for every shipment size"');
+    swap("images/Mimco-platform-banner-toujours-plus-intuitive-immobilier-2-2160x700-c.webp", img.supporting[0]);
+    swap("images/Mimco-platform-banner-toujours-plus-intuitive-immobilier-2-640x840-c.webp", img.supporting[0]);
+    swap("images/mimco-platform-plateforme-toujours-plus-transparente-immobilier-1-1-2160x700-c.webp", img.supporting[1]);
+    swap("images/mimco-platform-plateforme-toujours-plus-transparente-immobilier-1-1-640x840-c.webp", img.supporting[1]);
+    swap("images/mimco-platform-toujours-plus-de-fonctionnalites-1-1-2160x700-c.webp", img.supporting[2]);
+    swap("images/mimco-platform-toujours-plus-de-fonctionnalites-1-1-640x840-c.webp", img.supporting[2]);
+    // The options texts module ships without images; give each option its own banner.
+    service.options.forEach((option, i) => {
+      const headingIndex = body.indexOf(option.heading);
+      if (headingIndex < 0) return;
+      const wrapperStart = body.lastIndexOf('<div class="text-wrapper">', headingIndex);
+      if (wrapperStart < 0) return;
+      const insertAt = wrapperStart + '<div class="text-wrapper">'.length;
+      const tag = `<div class="sf-option-img"><img src="${img.optionImages[i]}" alt="${option.heading}" loading="lazy" /></div>`;
+      body = body.slice(0, insertAt) + tag + body.slice(insertAt);
+    });
+  }
+
   body = replaceRequired(body, "Au plus proche de <span>vos besoins</span>", service.showcaseHeading);
   body = replaceRequired(
     body,
@@ -253,6 +289,13 @@ export default function LogisticsServicePage({
         }
         #logistics-platform-page .module.projects-slideshow .slideshow-container .slide .project-card .project-image {
           border-radius: clamp(44px, 5vw, 75px) 3px clamp(44px, 5vw, 75px) 3px;
+        }
+        #logistics-platform-page .module.texts .sf-option-img { margin-bottom: 28px; }
+        #logistics-platform-page .module.texts .sf-option-img img {
+          width: 100%;
+          height: auto;
+          display: block;
+          border-radius: 24px 3px 24px 3px;
         }
         /* Supporting section title: plain white. The scraped sheet colors it
            brand gold and shades it with a gradient overlay (:after). */
