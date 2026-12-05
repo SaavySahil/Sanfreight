@@ -23,13 +23,6 @@ export type LogisticsServiceContent = {
   showcaseLead: string;
   showcase: [ShowcaseItem, ShowcaseItem, ShowcaseItem, ShowcaseItem, ShowcaseItem, ShowcaseItem, ShowcaseItem];
   contactCopy: string;
-  images?: {
-    hero: string;
-    capabilities: [string, string, string];
-    optionsBanner: string;
-    optionImages: [string, string, string];
-    supporting: [string, string, string];
-  };
 };
 
 export const logisticsServiceContent: Record<LogisticsServiceKey, LogisticsServiceContent> = {
@@ -68,13 +61,6 @@ export const logisticsServiceContent: Record<LogisticsServiceKey, LogisticsServi
       { title: "Inland and warehouse connections", description: "Coordinate the next leg with inland transportation, storage and destination handover requirements." },
     ],
     contactCopy: "Share your cargo details, origin, destination and shipment size to discuss your ocean freight requirements.",
-    images: {
-      hero: "/images/ocean-hero.webp",
-      capabilities: ["/images/ocean-partnerships.webp", "/images/ocean-diverse-cargo.webp", "/images/ocean-specialist.webp"],
-      optionsBanner: "/images/ocean-container-space.webp",
-      optionImages: ["/images/ocean-fcl.webp", "/images/ocean-lcl.webp", "/images/ocean-specialised.webp"],
-      supporting: ["/images/ocean-customs.webp", "/images/ocean-inland.webp", "/images/ocean-warehousing.webp"],
-    },
   },
   air: {
     heroTitle: "Air Freight: move urgent cargo<br class=\"sf-hero-title-break\" /> with <span>global reach</span>",
