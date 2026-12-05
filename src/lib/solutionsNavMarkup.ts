@@ -197,8 +197,8 @@ export function withSolutionsNav(html: string, isEsgPage = false): string {
     if (expertisesEnd > expertisesStart) {
       let page = result.slice(expertisesStart, expertisesEnd);
       page = page
-        .replaceAll('/wp-content/uploads/fly-images/8638/expertise-1920x1080-c.png', '/images/expertises-intro.webp')
-        .replaceAll('/wp-content/uploads/fly-images/8638/expertise-562x1218-c.png', '/images/expertises-intro.webp');
+        .replaceAll('/wp-content/uploads/fly-images/8638/expertise-1920x1080-c.png', '/images/expertises-hero.webp')
+        .replaceAll('/wp-content/uploads/fly-images/8638/expertise-562x1218-c.png', '/images/expertises-hero.webp');
       page = page.replace(
         /data-urls="[^"]*"/,
         'data-urls="%7B%22en%22%3A%22%2Fen%2Fexpertises-en%2F%22%7D"'
