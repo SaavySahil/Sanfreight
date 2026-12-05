@@ -42,7 +42,7 @@ function removeElementContaining(html: string, marker: string, tagName: string, 
   return html.slice(0, start) + html.slice(end);
 }
 
-function preparePage(service: LogisticsServiceContent) {
+export function preparePage(service: LogisticsServiceContent) {
   const original = fs.readFileSync(path.join(process.cwd(), "Scarped website", "index.html"), "utf8");
   const homepage = JSON.parse(
     fs.readFileSync(path.join(process.cwd(), "src/content/pages/en/page.json"), "utf8"),

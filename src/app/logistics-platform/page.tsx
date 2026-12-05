@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import LogisticsServicePage from "@/components/LogisticsServicePage";
-import { logisticsServiceContent } from "@/lib/logisticsServiceContent";
+import OceanServicePage from "@/components/OceanServicePage";
 
 export const metadata: Metadata = {
   title: "Ocean Freight Services | SanFreight Logistics",
@@ -19,5 +18,5 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function OceanFreightPage() {
-  return <LogisticsServicePage service={logisticsServiceContent.ocean} />;
+  return <OceanServicePage />;
 }
