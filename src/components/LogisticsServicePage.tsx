@@ -290,13 +290,17 @@ export default function LogisticsServicePage({
         #logistics-platform-page .module.projects-slideshow .slideshow-container .slide .project-card .project-image {
           border-radius: clamp(44px, 5vw, 75px) 3px clamp(44px, 5vw, 75px) 3px;
         }
-        #logistics-platform-page .module.texts .sf-option-img { margin-bottom: 28px; }
+        #logistics-platform-page .module.texts .text-wrapper:has(.sf-option-img) { flex-wrap: wrap; }
+        #logistics-platform-page .module.texts .sf-option-img { flex: 0 0 100%; }
         #logistics-platform-page .module.texts .sf-option-img img {
           width: 100%;
           height: auto;
           display: block;
           border-radius: 24px 3px 24px 3px;
         }
+        #logistics-platform-page .module.invest .card img[src*="ocean-customs"] { object-position: 50% 62%; }
+        #logistics-platform-page .module.invest .card img[src*="ocean-inland"] { object-position: 50% 50%; }
+        #logistics-platform-page .module.invest .card img[src*="ocean-warehousing"] { object-position: 50% 55%; }
         /* Supporting section title: plain white. The scraped sheet colors it
            brand gold and shades it with a gradient overlay (:after). */
         #logistics-platform-page .module.invest .title {
