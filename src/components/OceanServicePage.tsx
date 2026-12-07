@@ -53,11 +53,6 @@ function buildOceanBody() {
     body.slice(0, keepUntil) +
     `<div class="svc">${OCEAN_SECTIONS_HTML}</div>` +
     body.slice(fcStart);
-  // This page is light at the top, unlike the dark hero the shared header
-  // assumes by default. Start the header in its light-background theme
-  // (dark logo, dark links, active background) — the site's own theme
-  // system takes over from there, exactly as on other pages.
-  body = body.replace('<header id="header"', '<header id="header" data-theme="dark"');
   return { body, safeTeamScript };
 }
 
