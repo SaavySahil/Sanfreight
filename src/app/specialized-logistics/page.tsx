@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import LogisticsServicePage from "@/components/LogisticsServicePage";
+import NewLayoutServicePage from "@/components/NewLayoutServicePage";
+import { SPECIALIZED_SECTIONS_HTML } from "@/lib/specializedSections";
 import { logisticsServiceContent } from "@/lib/logisticsServiceContent";
 
 export const metadata: Metadata = {
@@ -19,5 +20,5 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function SpecializedLogisticsPage() {
-  return <LogisticsServicePage service={logisticsServiceContent.specialized} />;
+  return <NewLayoutServicePage service={logisticsServiceContent.specialized} sectionsHtml={SPECIALIZED_SECTIONS_HTML} />;
 }

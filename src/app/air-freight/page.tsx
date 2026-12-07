@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import LogisticsServicePage from "@/components/LogisticsServicePage";
+import NewLayoutServicePage from "@/components/NewLayoutServicePage";
+import { AIR_SECTIONS_HTML } from "@/lib/airSections";
 import { logisticsServiceContent } from "@/lib/logisticsServiceContent";
 
 export const metadata: Metadata = {
@@ -19,5 +20,5 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function AirFreightPage() {
-  return <LogisticsServicePage service={logisticsServiceContent.air} />;
+  return <NewLayoutServicePage service={logisticsServiceContent.air} sectionsHtml={AIR_SECTIONS_HTML} />;
 }
