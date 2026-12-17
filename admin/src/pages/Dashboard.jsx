@@ -22,7 +22,7 @@ export default function Dashboard() {
   // Extended stats when the backend provides them; every key is optional.
   const stats = useQuery({
     queryKey: ['dashboard-stats'],
-    queryFn: () => client.get('/api/admin/dashboard/stats').then(r => r.data),
+    queryFn: () => client.get('/api/admin/stats').then(r => r.data),
     retry: false,
     staleTime: 60_000,
   })

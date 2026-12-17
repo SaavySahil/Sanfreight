@@ -29,7 +29,7 @@ export default function Sidebar({ onClose }) {
   // New-item badges; silently absent until the stats endpoint exists.
   const { data: stats } = useQuery({
     queryKey: ['dashboard-stats'],
-    queryFn: () => client.get('/api/admin/dashboard/stats').then(r => r.data),
+    queryFn: () => client.get('/api/admin/stats').then(r => r.data),
     retry: false,
     staleTime: 60_000,
   })
