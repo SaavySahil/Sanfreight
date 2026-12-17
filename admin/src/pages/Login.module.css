@@ -100,24 +100,3 @@
   text-align: center;
   line-height: 1.5;
 }
-
-/* Enterprise redesign */
-.page {
-  background:
-    radial-gradient(900px 520px at 85% -10%, rgba(245,179,1,.22), transparent 60%),
-    radial-gradient(800px 600px at -10% 110%, rgba(52,52,138,.55), transparent 60%),
-    linear-gradient(150deg, var(--navy-900), var(--navy-950) 70%);
-  padding: 20px;
-}
-.card {
-  border: none; border-radius: 20px; padding: 42px 40px 36px; width: min(420px, 100%);
-  box-shadow: 0 32px 70px -18px rgba(0,0,0,.55);
-}
-.logo { height: 58px; }
-.logoWrapper { margin-bottom: 26px; }
-.label { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
-.input { border-color: var(--border); border-radius: 11px; padding: 13px 15px; font-size: 14px; color: var(--text); }
-.input:focus { box-shadow: var(--ring); }
-.btn { border-radius: 11px; padding: 14px; font-size: 14.5px; box-shadow: 0 6px 16px -6px rgba(35,35,95,.6); }
-.error { border-radius: 11px; background: var(--danger-dim); border-color: #F5C6C2; color: var(--danger); }
-.slowHint { color: var(--text-muted); }

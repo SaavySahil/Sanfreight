@@ -58,8 +58,3 @@
 }
 
 .confirm:hover { opacity: 0.9; }
-
-/* Enterprise redesign */
-.overlay { background: rgba(16,16,46,.55); backdrop-filter: blur(3px); }
-.modal { border-radius: 16px; box-shadow: var(--shadow-lg); padding: 26px; }
-.confirm, .cancel { border-radius: 10px; padding: 11px 22px; font-weight: 600; }

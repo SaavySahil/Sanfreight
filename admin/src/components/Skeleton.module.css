@@ -28,6 +28,3 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
-
-/* Enterprise redesign */
-.card { border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); min-height: 148px; }
