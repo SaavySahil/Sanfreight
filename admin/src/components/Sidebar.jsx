@@ -70,6 +70,9 @@ export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }
   }
 
   const identity = [user?.name, user?.email, roleLabel].filter(Boolean).join(' · ')
+  const displayName = user?.name || user?.email?.split('@')[0] || 'Admin'
+  const initials = displayName.split(/[\s._-]+/).filter(Boolean).slice(0, 2)
+    .map(w => w[0].toUpperCase()).join('') || 'A'
 
   return (
     <aside className={`${styles.sidebar} ${collapsed ? styles.collapsed : ''}`}>
@@ -108,15 +111,19 @@ export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }
             {!collapsed && <kbd>Ctrl B</kbd>}
           </button>
         )}
-        <p className={styles.userEmail} title={identity}>
-          {user?.name ? `${user.name} · ` : ''}{user?.email}
-        </p>
-        <p className={styles.userRole} title={identity}>{roleLabel}</p>
-        <button type="button" className={styles.logout} onClick={() => setConfirmLogout(true)}
-          aria-label="Logout" title={collapsed ? 'Logout' : undefined}>
-          <span className={styles.linkIcon} aria-hidden="true"><Icon name="logout" size={18} /></span>
-          <span className={styles.linkLabel}>Logout</span>
-        </button>
+        <div className={styles.accountRow} title={identity}>
+          <span className={styles.avatar} aria-hidden="true">{initials}</span>
+          {!collapsed && (
+            <span className={styles.accountText}>
+              <strong>{displayName}</strong>
+              <small>{roleLabel}</small>
+            </span>
+          )}
+          <button type="button" className={styles.logoutBtn} onClick={() => setConfirmLogout(true)}
+            aria-label="Logout" title="Logout">
+            <Icon name="logout" size={18} />
+          </button>
+        </div>
       </div>
 
       {confirmLogout && (
