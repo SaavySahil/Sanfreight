@@ -5,6 +5,7 @@ import ConfirmModal from '../components/ConfirmModal.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { serverError } from '../lib/helpers.js'
+import Icon from '../components/Icon.jsx'
 import styles from './Admin.module.css'
 import drawer from './UserDrawer.module.css'
 
@@ -152,9 +153,9 @@ export default function UserForm({ user, onClose }) {
                   value={form.password} onChange={e => set('password', e.target.value)} autoComplete="new-password"
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? 'user-password-error' : 'user-password-hint'} />
-                <button type="button" className={styles.showBtn} onClick={() => setShowPassword(v => !v)}
+                <button type="button" className={styles.showBtn} onMouseDown={e => e.preventDefault()} onClick={() => setShowPassword(v => !v)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>
-                  {showPassword ? 'Hide' : 'Show'}
+                  <Icon name={showPassword ? 'eyeOff' : 'eye'} size={20} />
                 </button>
               </div>
               {errors.password

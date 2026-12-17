@@ -4,27 +4,18 @@ import client from '../api/client.js'
 import { SkeletonRow } from '../components/Skeleton.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { asArray, blobError, fmtDateTime, saveBlob, serverError } from '../lib/helpers.js'
+import { actionCode, actionIcon, actionLabel, actorEmail, actorName, entryItem, entryWhen, relativeTime } from '../lib/activity.js'
+import Icon from '../components/Icon.jsx'
+import { useTable, SortLabel, TableBar, Pagination, ariaSort } from '../components/TableTools.jsx'
 import list from './ListPage.module.css'
 import styles from './Admin.module.css'
 
 const PAGE_SIZE = 25
 const FETCH_LIMIT = 500
 
-function entryText(e) {
-  return e.action || e.message || e.description || e.event || e.summary || '—'
-}
-function entryActor(e) {
-  return e.user_name || e.actor || e.user_email || e.email || e.created_by || e.user || '—'
-}
-function entryTarget(e) {
-  const type = e.entity_type || e.resource || e.target_type || e.entity || ''
-  const label = e.entity_title || e.target || e.entity_id || e.resource_id || ''
-  const detail = e.detail && e.detail !== label ? e.detail : ''
-  return [type, label, detail].filter(Boolean).join(' · ') || '—'
-}
-function entryWhen(e) {
-  return e.created_at || e.timestamp || e.at || e.time
-}
+function entryText(e) { return actionLabel(e) }
+function entryActor(e) { return actorName(e) }
+function entryTarget(e) { return entryItem(e) }
 
 const tap = { minHeight: 42 }
 const pageBar = {
@@ -40,7 +31,8 @@ export default function AuditLog() {
   const [user, setUser] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
-  const [page, setPage] = useState(1)
+  const table = useTable('audit', { key: 'when', dir: 'desc' })
+  const { page, setPage } = table
   const [exporting, setExporting] = useState(false)
 
   // Instant search: filters apply as you type, search text debounced.
@@ -60,10 +52,11 @@ export default function AuditLog() {
   const hasData = data !== undefined
   const updating = isFetching && !isLoading
 
-  const actionOptions = useMemo(
-    () => [...new Set(entries.map(entryText).filter(v => v && v !== '—'))].sort(),
-    [entries],
-  )
+  const actionOptions = useMemo(() => {
+    const byCode = new Map()
+    entries.forEach(e => { const c = actionCode(e); if (c && !byCode.has(c)) byCode.set(c, actionLabel(e)) })
+    return [...byCode.entries()].sort((a, b) => a[1].localeCompare(b[1]))
+  }, [entries])
   const userOptions = useMemo(
     () => [...new Set(entries.map(entryActor).filter(v => v && v !== '—'))].sort(),
     [entries],
@@ -75,9 +68,9 @@ export default function AuditLog() {
 
   const filtered = entries.filter(e => {
     const needle = debouncedQ.toLowerCase()
-    if (needle && ![entryText(e), entryActor(e), entryTarget(e)]
+    if (needle && ![entryText(e), actionCode(e), entryActor(e), actorEmail(e), entryTarget(e)]
       .some(v => String(v).toLowerCase().includes(needle))) return false
-    if (action && entryText(e) !== action) return false
+    if (action && actionCode(e) !== action) return false
     if (user && entryActor(e) !== user) return false
     if (!dateError) {
       const when = entryWhen(e) ? new Date(entryWhen(e)) : null
@@ -86,9 +79,11 @@ export default function AuditLog() {
     }
     return true
   })
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const safePage = Math.min(page, pageCount)
-  const pageRows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+  const sorted = table.sortRows(filtered, {
+    action: e => entryText(e), by: e => entryActor(e),
+    item: e => entryTarget(e), when: e => entryWhen(e),
+  })
+  const { pageRows, pageCount, safePage } = table.paginate(sorted)
 
   const hasFilters = Boolean(debouncedQ || action || user || from || to)
   const clearFilters = () => {
@@ -129,7 +124,7 @@ export default function AuditLog() {
       </div>
 
       <div className={styles.toolbar} role="search" aria-label="Filter audit log">
-        <span style={{ position: 'relative', display: 'flex', flex: 1, minWidth: 180, maxWidth: 340 }}>
+        <span style={{ position: 'relative', display: 'flex', flex: '1 1 200px', minWidth: 180 }}>
           <label className="visually-hidden" htmlFor="audit-q">Search activity</label>
           <input id="audit-q" type="search" className={styles.search} placeholder="Search activity…"
             style={{ flex: 1, maxWidth: 'none', paddingRight: q ? 42 : undefined }}
@@ -150,7 +145,7 @@ export default function AuditLog() {
           onChange={resetPage(setAction)} style={{ maxWidth: 220, flex: '0 1 auto', ...tap }}
           disabled={isLoading}>
           <option value="">All actions</option>
-          {actionOptions.map(a => <option key={a} value={a}>{a}</option>)}
+          {actionOptions.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
         </select>
         <label className="visually-hidden" htmlFor="audit-user">User</label>
         <select id="audit-user" className={styles.search} value={user}
@@ -181,6 +176,10 @@ export default function AuditLog() {
             {updating ? 'Updating…' : `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'}${entries.length >= FETCH_LIMIT ? ` (latest ${FETCH_LIMIT} loaded)` : ''}`}
           </span>
         )}
+        <TableBar table={table} columns={[
+          { key: 'by', label: 'By', hideable: true },
+          { key: 'item', label: 'Item', hideable: true },
+          ]} />
       </div>
 
       {dateError && (
@@ -210,20 +209,33 @@ export default function AuditLog() {
         </div>
       ) : (
         <>
-          <div className={list.table} role="table" aria-label="Audit log entries" aria-busy={updating}
+          <div className={list.table} data-density={table.density} role="table" aria-label="Audit log entries" aria-busy={updating}
             style={updating ? { opacity: 0.55, transition: 'opacity .15s' } : undefined}>
             <div className={`${list.row} ${list.thead}`} role="row">
-              <span className={list.title} role="columnheader">Action</span>
-              <span role="columnheader">By</span>
-              <span role="columnheader">Item</span>
-              <span role="columnheader">When</span>
+              <span className={list.title} role="columnheader" aria-sort={ariaSort(table, 'action')}><SortLabel table={table} col="action" label="Action" /></span>
+              {table.isVisible('by') && <span role="columnheader" aria-sort={ariaSort(table, 'by')}><SortLabel table={table} col="by" label="By" /></span>}
+              {table.isVisible('item') && <span role="columnheader" aria-sort={ariaSort(table, 'item')}><SortLabel table={table} col="item" label="Item" /></span>}
+              <span role="columnheader" aria-sort={ariaSort(table, 'when')}><SortLabel table={table} col="when" label="When" /></span>
             </div>
             {pageRows.map((e, i) => (
               <div key={e.id ?? i} className={list.row} role="row">
-                <span className={list.title} role="cell">{entryText(e)}</span>
-                <span className={list.muted} data-label="By" role="cell">{entryActor(e)}</span>
-                <span className={list.muted} data-label="Item" role="cell">{entryTarget(e)}</span>
-                <span className={list.muted} data-label="When" role="cell">{fmtDateTime(entryWhen(e))}</span>
+                <span className={list.title} role="cell">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 9 }}>
+                    <span aria-hidden="true" style={{ flex: '0 0 30px', width: 30, height: 30, borderRadius: '50%', background: 'var(--primary-dim)', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={actionIcon(e)} size={15} />
+                    </span>
+                    <span>{entryText(e)}</span>
+                  </span>
+                </span>
+                {table.isVisible('by') && <span className={list.muted} data-label="By" role="cell">
+                  {entryActor(e)}
+                  {actorEmail(e) && <span className={list.titleSub}>{actorEmail(e)}</span>}
+                </span>}
+                {table.isVisible('item') && <span className={list.muted} data-label="Item" role="cell">{entryTarget(e)}</span>}
+                <span className={list.muted} data-label="When" role="cell" title={fmtDateTime(entryWhen(e))}>
+                  {relativeTime(entryWhen(e))}
+                  <span className={list.titleSub}>{fmtDateTime(entryWhen(e))}</span>
+                </span>
               </div>
             ))}
             {filtered.length === 0 && !error && (
@@ -234,20 +246,7 @@ export default function AuditLog() {
               </p>
             )}
           </div>
-          {filtered.length > 0 && (
-            <div style={pageBar}>
-              <span role="status">
-                Showing {(safePage - 1) * PAGE_SIZE + 1} to {Math.min(safePage * PAGE_SIZE, filtered.length)} of {filtered.length}
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                <button type="button" className={styles.secondaryBtn} style={tap}
-                  disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>Previous</button>
-                <span aria-live="polite">Page {safePage} of {pageCount}</span>
-                <button type="button" className={styles.secondaryBtn} style={tap}
-                  disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)}>Next</button>
-              </span>
-            </div>
-          )}
+          <Pagination table={table} total={filtered.length} pageCount={pageCount} safePage={safePage} noun="entries" />
         </>
       )}
     </div>

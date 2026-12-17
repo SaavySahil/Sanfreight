@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import client from '../api/client.js'
 import { SkeletonCard } from '../components/Skeleton.jsx'
 import { articleStatus, asArray, fmtDate, fmtDateTime, jobStatus, serverError, WEBSITE } from '../lib/helpers.js'
+import { actionIcon, activitySentence, entryWhen, isTestNoise, relativeTime } from '../lib/activity.js'
+import Icon from '../components/Icon.jsx'
 import styles from './Dashboard.module.css'
 
 function num(v) {
@@ -10,13 +12,6 @@ function num(v) {
   return Number.isFinite(n) ? n : null
 }
 
-function activityText(e) {
-  if (typeof e === 'string') return e
-  const what = e.action || e.message || e.description || e.event || e.summary || 'Activity'
-  const who = e.user_name || e.actor || e.user_email || e.email || e.created_by
-  const target = e.entity_title || e.target || e.title
-  return [who, what, target].filter(Boolean).join(' · ')
-}
 
 function recentFirst(items) {
   const when = x => new Date(x.updated_at || x.published_at || x.created_at || 0).getTime() || 0
@@ -63,7 +58,7 @@ export default function Dashboard() {
   const newEnquiries = num(s.new_enquiries)
     ?? (enquiries.data ? enquiries.data.filter(e => (e.status || 'new') === 'new').length : null)
   const totalViews = num(s.total_views ?? s.views ?? s.page_views)
-  const activity = asArray(s.recent_activity ?? s.activity ?? [])
+  const activity = asArray(s.recent_activity ?? s.activity ?? []).filter(e => !isTestNoise(e))
 
   const cards = [
     {
@@ -222,11 +217,14 @@ export default function Dashboard() {
         <>
           <h2 className={styles.sectionTitle}>Recent Activity</h2>
           <div className={styles.activity}>
-            {activity.slice(0, 10).map((e, i) => (
+            {activity.slice(0, 8).map((e, i) => (
               <div key={e.id ?? i} className={styles.activityItem}>
-                <span className={styles.activityText}>{activityText(e)}</span>
-                <span className={styles.activityWhen}>
-                  {fmtDateTime(e.created_at || e.timestamp || e.at || e.time)}
+                <span className={styles.activityIcon} aria-hidden="true">
+                  <Icon name={actionIcon(e)} size={16} />
+                </span>
+                <span className={styles.activityText}>{activitySentence(e)}</span>
+                <span className={styles.activityWhen} title={fmtDateTime(entryWhen(e))}>
+                  {relativeTime(entryWhen(e))}
                 </span>
               </div>
             ))}

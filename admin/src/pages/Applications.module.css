@@ -180,10 +180,6 @@
   .resumeCol { min-height: 480px; flex: none; }
   .resumeFrame { min-height: 460px; }
 
-  .table th:nth-child(2),
-  .table td:nth-child(2),
-  .table th:nth-child(3),
-  .table td:nth-child(3) { display: none; }
 }
 
 @media (max-width: 520px) {
@@ -335,3 +331,35 @@
   .contactBtn { min-height: 44px; }
   .table td.tdCheck input { width: 24px; height: 24px; }
 }
+
+/* Sticky header + compact density; tableWrap is the scroll area. */
+.table thead th{position:sticky;top:0;z-index:20;background:var(--surface2);box-shadow:0 1px 0 var(--border)}
+.tableWrap[data-density="compact"] .table td{padding-top:7px;padding-bottom:7px}
+
+/* Toolbar space use: heading+filters one row, search grows,
+   select/export/density/columns aligned on the second row. */
+.header{padding:14px 28px 12px}
+.filterBtn{min-height:38px}
+.toolbarRow{gap:10px;padding:12px 28px 12px}
+.searchWrap{flex:1 1 200px;max-width:none}
+.searchInput{max-width:none;min-height:40px}
+.exportBtn{min-height:40px;display:inline-flex;align-items:center}
+@media(max-width:640px){
+  .header{padding:12px 16px 10px}
+  .toolbarRow{padding:10px 16px 10px}
+  .searchWrap{flex-basis:100%}
+  .exportBtn{width:auto;flex:1;justify-content:center;min-height:44px}
+}
+
+/* Sticky header fix: tableWrap overflow-x:auto broke th sticky
+   (header slid over rows). Desktop table fits, so no wrap scroll;
+   th sticks to the main column top with solid cover above. */
+@media(min-width:1025px){
+  .tableWrap{overflow:visible}
+  .table thead th{top:0;z-index:40;background:var(--surface2)}
+  .table thead th::before{
+    content:"";position:absolute;left:0;right:0;top:-42px;height:42px;
+    background:var(--bg);z-index:-1;pointer-events:none;
+  }
+}
+@media(min-width:1025px){.table{overflow:clip}}

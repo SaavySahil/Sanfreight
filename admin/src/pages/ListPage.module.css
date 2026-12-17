@@ -227,3 +227,62 @@
   .filterBtn{flex:0 0 auto}
 }
 @media(max-width:1024px){.row:not(:has(.checkCell))>span.title{flex:1 1 100%}}
+
+/* Column widths: title gets the room, meta columns stay compact,
+   actions are Edit + More only. Title wraps to two readable lines. */
+@media(min-width:1025px){
+  .row{gap:16px}
+  .row>span.title{flex:1 1 auto;min-width:240px;white-space:normal;overflow:visible;text-overflow:clip}
+  .row>span:not(.title):not(.actions):not(.checkCell){flex:0 1 148px}
+  .actions{flex:0 0 auto !important;flex-wrap:nowrap}
+  .titleLink{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45}
+}
+
+/* Market-standard table: sticky header inside the scrolling main
+   column, compact density option. overflow:clip keeps rounded
+   corners without creating a scroll box that breaks sticky. */
+@media(min-width:1025px){
+  .table{overflow:clip}
+  .thead{position:sticky;top:0;z-index:30;box-shadow:0 1px 0 var(--border)}
+  .table[data-density="compact"] .row{min-height:42px;padding-top:6px;padding-bottom:6px}
+  .table[data-density="compact"] .edit,
+  .table[data-density="compact"] .del,
+  .table[data-density="compact"] .viewLink,
+  .table[data-density="compact"] .restoreBtn{min-height:34px;padding-top:5px;padding-bottom:5px}
+}
+
+/* Toolbar space use: two compact aligned rows, nothing floating.
+   Row 1 tabs + growing search + density/columns. Row 2 status
+   filters left, select-all + count right. Same clean UI. */
+.header{margin-bottom:14px}
+.addBtn{min-height:40px}
+.toolbar{gap:10px;margin-bottom:10px}
+.toggleRow{background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:3px;gap:3px;flex:0 0 auto}
+.toggleBtn{border-color:transparent;background:transparent;min-height:34px;padding:7px 16px}
+.toggleBtnActive{background:var(--primary);border-color:var(--primary)}
+.searchWrap{flex:1 1 200px;max-width:none}
+.searchWrap .search{min-height:40px}
+.filterRow{align-items:center;margin-bottom:12px;width:100%}
+.filterBtn{min-height:38px}
+.toolbarEnd{margin-left:auto;display:inline-flex;align-items:center;gap:10px}
+@media(max-width:640px){
+  .addBtn{min-height:44px}
+  .toolbar{gap:8px}
+  .toggleRow{width:100%}
+  .toggleBtn{flex:1;min-height:40px}
+  .searchWrap{flex-basis:100%}
+  .filterRow{flex-wrap:wrap;overflow:visible}
+  .toolbarEnd{margin-left:0;width:100%}
+  .toolbarEnd .filterBtn{flex:1;justify-content:center;min-height:42px}
+}
+
+/* Sticky header fix: solid background, above rows, and a solid
+   cover strip so rows never show through the main top padding
+   gap above the stuck header. */
+@media(min-width:1025px){
+  .thead{top:0;z-index:40;background:var(--surface2)}
+  .thead::before{
+    content:"";position:absolute;left:-1px;right:-1px;top:-42px;height:42px;
+    background:var(--bg);z-index:-1;pointer-events:none;
+  }
+}

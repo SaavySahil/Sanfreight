@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import client from '../api/client.js'
 import { serverError } from '../lib/helpers.js'
+import Icon from '../components/Icon.jsx'
 import styles from './Login.module.css'
 
 export default function Login() {
@@ -143,10 +144,11 @@ export default function Login() {
               aria-invalid={Boolean(fieldErrors.password)}
               aria-describedby={fieldErrors.password ? 'login-password-error' : undefined} />
             <button type="button" className={styles.showBtn}
+              onMouseDown={e => e.preventDefault()}
               onClick={() => setShowPassword(v => !v)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
               aria-pressed={showPassword}>
-              {showPassword ? 'Hide' : 'Show'}
+              <Icon name={showPassword ? 'eyeOff' : 'eye'} size={20} />
             </button>
           </div>
           {fieldErrors.password && <span className={styles.fieldError} id="login-password-error" role="alert">{fieldErrors.password}</span>}

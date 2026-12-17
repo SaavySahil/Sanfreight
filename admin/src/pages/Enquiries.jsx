@@ -4,6 +4,8 @@ import client from '../api/client.js'
 import StatusBadge from '../components/StatusBadge.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import BulkBar from '../components/BulkBar.jsx'
+import RowMenu from '../components/RowMenu.jsx'
+import { useTable, SortLabel, TableBar, Pagination, ariaSort } from '../components/TableTools.jsx'
 import { SkeletonRow } from '../components/Skeleton.jsx'
 import { useBulkSelection } from '../hooks/useBulkSelection.js'
 import { useToast } from '../context/ToastContext.jsx'
@@ -34,7 +36,8 @@ export default function Enquiries() {
   const addToast = useToast()
   const [filter, setFilter] = useState(() => new URLSearchParams(window.location.search).get('status') || 'all')
   const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const table = useTable('enquiries', { key: 'date', dir: 'desc' })
+  const { page, setPage } = table
   const [selected, setSelected] = useState(null)
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [undo, setUndo] = useState(null)
@@ -133,9 +136,11 @@ export default function Enquiries() {
     (filter === 'all' || (e.status || 'new') === filter) &&
     (!q || [e.name, e.email, e.phone, e.company, e.subject, e.message]
       .some(v => v?.toLowerCase().includes(q))))
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const safePage = Math.min(page, pageCount)
-  const pageRows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+  const sorted = table.sortRows(filtered, {
+    name: e => e.name, subject: e => e.subject, company: e => e.company,
+    status: e => e.status || 'new', date: e => e.created_at,
+  })
+  const { pageRows, pageCount, safePage } = table.paginate(sorted)
   const pageIds = pageRows.map(e => e.id)
 
   // Prune selection to rows still matching search/filter (never while loading or on error).
@@ -243,7 +248,7 @@ export default function Enquiries() {
             </button>
           ))}
         </div>
-        <span style={{ position: 'relative', display: 'flex', flex: 1, minWidth: 180, maxWidth: 340 }}>
+        <span style={{ position: 'relative', display: 'flex', flex: '1 1 200px', minWidth: 180 }}>
           <input type="search" className={styles.search} placeholder="Search name, email, company…"
             style={{ flex: 1, maxWidth: 'none', paddingRight: search ? 42 : undefined }}
             value={search} aria-label="Search enquiries"
@@ -268,6 +273,11 @@ export default function Enquiries() {
             {bulk.allSelected(pageIds) ? 'Clear shown' : `Select shown (${pageRows.length})`}
           </button>
         )}
+        <TableBar table={table} columns={[
+          { key: 'subject', label: 'Subject', hideable: true },
+          { key: 'company', label: 'Company', hideable: true },
+          { key: 'date', label: 'Date', hideable: true },
+          ]} />
       </div>
 
       <BulkBar
@@ -330,7 +340,7 @@ export default function Enquiries() {
         </div>
       ) : (
         <>
-          <div className={list.table} role="table" aria-label="Enquiries" aria-busy={updating}
+          <div className={list.table} data-density={table.density} role="table" aria-label="Enquiries" aria-busy={updating}
             style={updating ? { opacity: 0.55, transition: 'opacity .15s' } : undefined}>
             <div className={`${list.row} ${list.thead}`} role="row">
               <span className={list.checkCell}>
@@ -340,8 +350,12 @@ export default function Enquiries() {
                   ref={el => { if (el) el.indeterminate = bulk.someSelected(pageIds) }}
                   onChange={() => bulk.toggleAll(pageIds)} />
               </span>
-              <span className={list.title} role="columnheader">Name</span><span>Subject</span><span>Company</span>
-              <span>Status</span><span>Date</span><span className={list.actions}>Actions</span>
+              <span className={list.title} role="columnheader" aria-sort={ariaSort(table, 'name')}><SortLabel table={table} col="name" label="Name" /></span>
+              {table.isVisible('subject') && <span role="columnheader" aria-sort={ariaSort(table, 'subject')}><SortLabel table={table} col="subject" label="Subject" /></span>}
+              {table.isVisible('company') && <span role="columnheader" aria-sort={ariaSort(table, 'company')}><SortLabel table={table} col="company" label="Company" /></span>}
+              <span role="columnheader" aria-sort={ariaSort(table, 'status')}><SortLabel table={table} col="status" label="Status" /></span>
+              {table.isVisible('date') && <span role="columnheader" aria-sort={ariaSort(table, 'date')}><SortLabel table={table} col="date" label="Date" /></span>}
+              <span className={list.actions} role="columnheader">Actions</span>
             </div>
             {pageRows.map(e => (
               <div key={e.id} className={list.row}>
@@ -361,15 +375,16 @@ export default function Enquiries() {
                     {e.name || '—'}
                   </button>
                 </span>
-                <span className={list.muted} data-label="Subject">{e.subject || '—'}</span>
-                <span className={list.muted} data-label="Company">{e.company || '—'}</span>
-                <span><StatusBadge value={e.status || 'new'} /></span>
-                <span className={list.muted} data-label="Date">{fmtDate(e.created_at)}</span>
+                {table.isVisible('subject') && <span className={list.muted} data-label="Subject">{e.subject || '—'}</span>}
+                {table.isVisible('company') && <span className={list.muted} data-label="Company">{e.company || '—'}</span>}
+                <span data-label="Status"><StatusBadge value={e.status || 'new'} /></span>
+                {table.isVisible('date') && <span className={list.muted} data-label="Date">{fmtDate(e.created_at)}</span>}
                 <span className={list.actions}>
                   <button type="button" className={list.edit} style={tap}
                     onClick={ev => openDetail(e, ev.currentTarget)}>View</button>
-                  <button type="button" className={list.del} style={tap}
-                    onClick={() => setDeleteTarget(e)}>Delete</button>
+                  <RowMenu label={`More actions for enquiry from ${e.name || 'unknown'}`} items={[
+                    { label: 'Delete', danger: true, onClick: () => setDeleteTarget(e) },
+                  ]} />
                 </span>
               </div>
             ))}
@@ -381,20 +396,7 @@ export default function Enquiries() {
               </p>
             )}
           </div>
-          {filtered.length > 0 && (
-            <div style={pageBar}>
-              <span role="status">
-                Showing {(safePage - 1) * PAGE_SIZE + 1} to {Math.min(safePage * PAGE_SIZE, filtered.length)} of {filtered.length}
-              </span>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
-                <button type="button" className={styles.secondaryBtn} style={tap}
-                  disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}>Previous</button>
-                <span aria-live="polite">Page {safePage} of {pageCount}</span>
-                <button type="button" className={styles.secondaryBtn} style={tap}
-                  disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)}>Next</button>
-              </span>
-            </div>
-          )}
+          <Pagination table={table} total={filtered.length} pageCount={pageCount} safePage={safePage} noun="enquiries" />
         </>
       )}
 

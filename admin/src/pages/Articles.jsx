@@ -5,6 +5,8 @@ import client from '../api/client.js'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { SkeletonRow } from '../components/Skeleton.jsx'
 import BulkBar, { ConfirmDialog, PreviewDialog } from '../components/BulkBar.jsx'
+import RowMenu from '../components/RowMenu.jsx'
+import { useTable, SortLabel, TableBar, Pagination, ariaSort } from '../components/TableTools.jsx'
 import useBulkSelection from '../hooks/useBulkSelection.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { asArray, asRecord, articleStatus, articleUrl, fmtDate, fmtDateTime, serverError, slugify } from '../lib/helpers.js'
@@ -158,6 +160,7 @@ export default function Articles() {
     }
   }
 
+  const table = useTable('articles', { key: 'published', dir: 'desc' })
   const q = search.trim().toLowerCase()
   const searched = articles.filter(a =>
     !q || a.title?.toLowerCase().includes(q) || a.category?.toLowerCase().includes(q) || a.author?.toLowerCase().includes(q))
@@ -166,7 +169,13 @@ export default function Articles() {
     : searched.filter(a => articleStatus(a) === statusFilter)
   const countFor = value => (value === 'all' ? searched.length : searched.filter(a => articleStatus(a) === value).length)
 
-  const selection = useBulkSelection(filtered.map(a => a.id))
+  const sorted = table.sortRows(filtered, {
+    title: a => a.title, category: a => a.category,
+    status: a => articleStatus(a),
+    published: a => a.published_at || a.created_at,
+  })
+  const { pageRows, pageCount, safePage } = table.paginate(sorted)
+  const selection = useBulkSelection(pageRows.map(a => a.id))
   const selectedItems = filtered.filter(a => selection.isSelected(a.id))
   const bulkPending = Boolean(pendingKey?.startsWith('bulk:'))
   const rowPending = (action, id) => pendingKey === `${action}:${id}`
@@ -216,30 +225,37 @@ export default function Articles() {
               onClick={() => updateParams({ q: '' }, true)}>×</button>
           )}
         </span>
-        {filtered.length > 0 && (
-          <button type="button" className={styles.filterBtn} aria-pressed={selection.allVisibleSelected}
-            onClick={selection.toggleAllVisible}>
-            {selection.allVisibleSelected ? 'Clear selection' : `Select all visible (${filtered.length})`}
-          </button>
-        )}
-        {(search || (!trashed && statusFilter !== 'all')) && (
-          <span className={styles.searchCount} aria-live="polite">
-            {filtered.length} result{filtered.length !== 1 ? 's' : ''}
-          </span>
-        )}
+        <TableBar table={table} columns={[
+          { key: 'category', label: 'Category', hideable: true },
+          { key: 'status', label: 'Status', hideable: true },
+          { key: 'published', label: 'Published', hideable: true },
+          ]} />
       </div>
 
-      {!trashed && (
-        <div className={styles.filterRow} role="group" aria-label="Filter by status">
-          {STATUS_FILTERS.map(f => (
-            <button key={f.value} type="button" aria-pressed={statusFilter === f.value}
-              className={`${styles.filterBtn} ${statusFilter === f.value ? styles.filterBtnActive : ''}`}
-              onClick={() => updateParams({ status: f.value })}>
-              {f.label}<span className={styles.filterCount}>{countFor(f.value)}</span>
+      <div className={styles.filterRow} role="group" aria-label="Filter by status">
+        {!trashed && (<>
+            {STATUS_FILTERS.map(f => (
+              <button key={f.value} type="button" aria-pressed={statusFilter === f.value}
+                className={`${styles.filterBtn} ${statusFilter === f.value ? styles.filterBtnActive : ''}`}
+                onClick={() => updateParams({ status: f.value })}>
+                {f.label}<span className={styles.filterCount}>{countFor(f.value)}</span>
+              </button>
+            ))}
+        </>)}
+        <span className={styles.toolbarEnd}>
+          {filtered.length > 0 && (
+            <button type="button" className={styles.filterBtn} aria-pressed={selection.allVisibleSelected}
+              onClick={selection.toggleAllVisible}>
+              {selection.allVisibleSelected ? 'Clear selection' : `Select all visible (${filtered.length})`}
             </button>
-          ))}
-        </div>
-      )}
+          )}
+          {(search || (!trashed && statusFilter !== 'all')) && (
+            <span className={styles.searchCount} aria-live="polite">
+              {filtered.length} result{filtered.length !== 1 ? 's' : ''}
+            </span>
+          )}
+        </span>
+      </div>
 
       {error && (
         <div className={styles.errorBox} role="alert">
@@ -253,8 +269,9 @@ export default function Articles() {
           {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={5} />)}
         </div>
       ) : (
-        <div className={styles.table}>
-          <div className={`${styles.row} ${styles.thead}`}>
+        <>
+        <div className={styles.table} data-density={table.density} role="table" aria-label="Blog articles">
+          <div className={`${styles.row} ${styles.thead}`} role="row">
             <span className={styles.checkCell}>
               <label className={styles.checkLabel}>
                 <input ref={selectAllRef} type="checkbox" className={styles.checkbox}
@@ -264,10 +281,13 @@ export default function Articles() {
                   aria-label="Select all visible articles" />
               </label>
             </span>
-            <span className={styles.title}>Title</span><span>Category</span><span>Status</span>
-            <span>{trashed ? 'Deleted' : 'Published'}</span><span className={styles.actions}>Actions</span>
+            <span className={styles.title} role="columnheader" aria-sort={ariaSort(table, 'title')}><SortLabel table={table} col="title" label="Title" /></span>
+            {table.isVisible('category') && <span role="columnheader" aria-sort={ariaSort(table, 'category')}><SortLabel table={table} col="category" label="Category" /></span>}
+            {table.isVisible('status') && <span role="columnheader" aria-sort={ariaSort(table, 'status')}><SortLabel table={table} col="status" label="Status" /></span>}
+            {table.isVisible('published') && <span role="columnheader" aria-sort={ariaSort(table, 'published')}><SortLabel table={table} col="published" label={trashed ? 'Deleted' : 'Published'} /></span>}
+            <span className={styles.actions} role="columnheader">Actions</span>
           </div>
-          {filtered.map(a => {
+          {pageRows.map(a => {
             const status = articleStatus(a)
             const updated = a.updated_at || a.created_at
             return (
@@ -290,13 +310,13 @@ export default function Articles() {
                     </span>
                   )}
                 </span>
-                <span className={styles.muted} data-label="Category">{a.category || '—'}</span>
-                <span data-label="Status"><StatusBadge value={status} /></span>
-                <span className={styles.muted} data-label={trashed ? 'Deleted' : status === 'scheduled' ? 'Goes live' : 'Published'}>
+                {table.isVisible('category') && <span className={styles.muted} data-label="Category">{a.category || '—'}</span>}
+                {table.isVisible('status') && <span data-label="Status"><StatusBadge value={status} /></span>}
+                {table.isVisible('published') && <span className={styles.muted} data-label={trashed ? 'Deleted' : status === 'scheduled' ? 'Goes live' : 'Published'}>
                   {trashed ? fmtDate(a.deleted_at)
                     : status === 'scheduled' ? fmtDateTime(a.scheduled_at)
                     : a.published_at ? fmtDate(a.published_at) : '—'}
-                </span>
+                </span>}
                 <span className={styles.actions}>
                   {trashed ? (
                     <>
@@ -311,34 +331,17 @@ export default function Articles() {
                     </>
                   ) : (
                     <>
-                      {status === 'published' ? (
-                        <a className={styles.viewLink} href={articleUrl(a)} target="_blank" rel="noreferrer">View</a>
-                      ) : (
-                        <button type="button" className={styles.viewLink} disabled={rowPending('preview', a.id)}
-                          onClick={() => openPreview(a)}>
-                          {rowPending('preview', a.id) ? 'Loading…' : 'Preview'}
-                        </button>
-                      )}
-                      {status === 'published' ? (
-                        <button type="button" className={styles.viewLink} disabled={rowPending('unpublish', a.id)}
-                          onClick={() => unpublish([a])}>
-                          {rowPending('unpublish', a.id) ? 'Unpublishing…' : 'Unpublish'}
-                        </button>
-                      ) : (
-                        <button type="button" className={styles.restoreBtn} disabled={rowPending('publish', a.id)}
-                          onClick={() => publish([a])}>
-                          {rowPending('publish', a.id) ? 'Publishing…' : status === 'scheduled' ? 'Publish Now' : 'Publish'}
-                        </button>
-                      )}
                       <Link to={`/articles/${a.id}/edit`} className={styles.edit}>Edit</Link>
-                      <button type="button" className={styles.viewLink} disabled={rowPending('duplicate', a.id)}
-                        onClick={() => duplicate(a)}>
-                        {rowPending('duplicate', a.id) ? 'Copying…' : 'Duplicate'}
-                      </button>
-                      <button type="button" className={styles.del} disabled={rowPending('trash', a.id)}
-                        onClick={() => setConfirm({ kind: 'trash', item: a })}>
-                        {rowPending('trash', a.id) ? 'Deleting…' : 'Delete'}
-                      </button>
+                      <RowMenu label={`More actions for "${a.title}"`} items={[
+                        status === 'published'
+                          ? { label: 'View on website', href: articleUrl(a) }
+                          : { label: rowPending('preview', a.id) ? 'Loading preview…' : 'Preview', disabled: rowPending('preview', a.id), onClick: () => openPreview(a) },
+                        status === 'published'
+                          ? { label: rowPending('unpublish', a.id) ? 'Unpublishing…' : 'Unpublish', disabled: rowPending('unpublish', a.id), onClick: () => unpublish([a]) }
+                          : { label: rowPending('publish', a.id) ? 'Publishing…' : status === 'scheduled' ? 'Publish now' : 'Publish', disabled: rowPending('publish', a.id), onClick: () => publish([a]) },
+                        { label: rowPending('duplicate', a.id) ? 'Copying…' : 'Duplicate', disabled: rowPending('duplicate', a.id), onClick: () => duplicate(a) },
+                        { label: 'Delete', danger: true, disabled: rowPending('trash', a.id), onClick: () => setConfirm({ kind: 'trash', item: a }) },
+                      ]} />
                     </>
                   )}
                 </span>
@@ -368,6 +371,8 @@ export default function Articles() {
             </div>
           )}
         </div>
+        <Pagination table={table} total={filtered.length} pageCount={pageCount} safePage={safePage} noun="articles" />
+        </>
       )}
 
       <BulkBar count={selection.count} noun="article" actions={bulkActions}

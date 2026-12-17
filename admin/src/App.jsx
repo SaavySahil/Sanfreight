@@ -10,7 +10,6 @@ const Login = lazy(() => import('./pages/Login.jsx'))
 const ForgotPassword = lazy(() => import('./pages/ForgotPassword.jsx'))
 const ResetPassword = lazy(() => import('./pages/ResetPassword.jsx'))
 const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
-const Analytics = lazy(() => import('./pages/Analytics.jsx'))
 const Calendar = lazy(() => import('./pages/Calendar.jsx'))
 const Jobs = lazy(() => import('./pages/Jobs.jsx'))
 const JobForm = lazy(() => import('./pages/JobForm.jsx'))
@@ -86,6 +85,7 @@ function RouteScrollFocus() {
   useEffect(() => {
     window.scrollTo(0, 0)
     const main = document.getElementById('main-content')
+    main?.scrollTo(0, 0)
     if (main) main.focus({ preventScroll: true })
   }, [pathname])
   return null
@@ -104,7 +104,6 @@ export default function App() {
             <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
               <Route index element={<Navigate to="/dashboard" replace />} />
               <Route path="dashboard" element={<Dashboard />} />
-              <Route path="analytics" element={<Analytics />} />
               <Route path="calendar" element={<Calendar />} />
               <Route path="jobs" element={<Jobs />} />
               <Route path="jobs/new" element={<JobForm />} />

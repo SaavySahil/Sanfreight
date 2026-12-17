@@ -8,6 +8,8 @@ import { useBulkSelection } from '../hooks/useBulkSelection.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { asArray, asRecord, digits, fmtDate, saveBlob, serverError, whatsappUrl } from '../lib/helpers.js'
 import styles from './Applications.module.css'
+import RowMenu from '../components/RowMenu.jsx'
+import { useTable, SortLabel, TableBar, Pagination, ariaSort } from '../components/TableTools.jsx'
 
 const STATUS_META = {
   new:         { label: 'New',         color: '#1d4ed8', bg: '#eff6ff' },
@@ -44,7 +46,8 @@ export default function Applications() {
   const [filterStatus, setFilterStatus] = useState(() => new URLSearchParams(window.location.search).get('status') || 'all')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [page, setPage] = useState(1)
+  const table = useTable('applications', { key: 'date', dir: 'desc' })
+  const { page, setPage } = table
   const [previewUrl, setPreviewUrl] = useState(null)
   const [previewLoading, setPreviewLoading] = useState(false)
   const [previewError, setPreviewError] = useState(false)
@@ -229,9 +232,12 @@ export default function Applications() {
     [a.applicant_name, a.email, a.phone, a.job_title, a.notes, a.cover_note]
       .some(v => v?.toLowerCase().includes(q)))
   const filtered = filterStatus === 'all' ? searched : searched.filter(a => a.status === filterStatus)
-  const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const safePage = Math.min(page, pageCount)
-  const pageRows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+  const sorted = table.sortRows(filtered, {
+    applicant: a => a.applicant_name, email: a => a.email,
+    job: a => a.job_title, date: a => a.applied_at || a.created_at,
+    status: a => a.status,
+  })
+  const { pageRows, pageCount, safePage } = table.paginate(sorted)
   const pageIds = pageRows.map(a => a.id)
   const updating = isFetching && !isLoading
 
@@ -380,6 +386,12 @@ export default function Applications() {
           disabled={exporting || isLoading || filtered.length === 0}>
           {exportLabel}
         </button>
+        <TableBar table={table} columns={[
+          { key: 'email', label: 'Email', hideable: true },
+          { key: 'job', label: 'Applied For', hideable: true },
+          { key: 'date', label: 'Date', hideable: true },
+          { key: 'resume', label: 'Resume', hideable: true },
+          ]} />
       </div>
 
       <BulkBar
@@ -443,7 +455,7 @@ export default function Applications() {
         )
       ) : (
         <>
-          <div className={`${styles.tableWrap} ${updating ? styles.dimmed : ''}`} aria-busy={updating}>
+          <div className={`${styles.tableWrap} ${updating ? styles.dimmed : ''}`} data-density={table.density} aria-busy={updating}>
             <table className={styles.table}>
               <thead>
                 <tr>
@@ -453,8 +465,12 @@ export default function Applications() {
                       ref={el => { if (el) el.indeterminate = bulk.someSelected(pageIds) }}
                       onChange={() => bulk.toggleAll(pageIds)} />
                   </th>
-                  <th scope="col">Applicant</th><th scope="col">Email</th><th scope="col">Applied For</th>
-                  <th scope="col">Date</th><th scope="col">Status</th><th scope="col">Resume</th>
+                  <th scope="col" aria-sort={ariaSort(table, 'applicant')}><SortLabel table={table} col="applicant" label="Applicant" /></th>
+                  {table.isVisible('email') && <th scope="col" aria-sort={ariaSort(table, 'email')}><SortLabel table={table} col="email" label="Email" /></th>}
+                  {table.isVisible('job') && <th scope="col" aria-sort={ariaSort(table, 'job')}><SortLabel table={table} col="job" label="Applied For" /></th>}
+                  {table.isVisible('date') && <th scope="col" aria-sort={ariaSort(table, 'date')}><SortLabel table={table} col="date" label="Date" /></th>}
+                  <th scope="col" aria-sort={ariaSort(table, 'status')}><SortLabel table={table} col="status" label="Status" /></th>
+                  {table.isVisible('resume') && <th scope="col">Resume</th>}
                   <th scope="col"><span className="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
@@ -479,15 +495,15 @@ export default function Applications() {
                           </span>
                         )}
                       </td>
-                      <td className={styles.tdMuted} data-label="Email">{a.email}</td>
-                      <td data-label="Applied for">{a.job_title || '—'}</td>
-                      <td className={styles.tdMuted} data-label="Date">{fmtDate(a.applied_at || a.created_at)}</td>
+                      {table.isVisible('email') && <td className={styles.tdMuted} data-label="Email">{a.email}</td>}
+                      {table.isVisible('job') && <td data-label="Applied for">{a.job_title || '—'}</td>}
+                      {table.isVisible('date') && <td className={styles.tdMuted} data-label="Date">{fmtDate(a.applied_at || a.created_at)}</td>}
                       <td>
                         <span className={styles.statusPill} style={{ color: meta.color, background: meta.bg }}>
                           {meta.label}
                         </span>
                       </td>
-                      <td data-label="Resume">
+                      {table.isVisible('resume') && <td data-label="Resume">
                         {a.has_resume ? (
                           <button type="button" className={styles.viewBtn}
                             disabled={resumeOpeningId === a.id}
@@ -496,12 +512,14 @@ export default function Applications() {
                             {resumeOpeningId === a.id ? 'Opening…' : 'Open resume'}
                           </button>
                         ) : <span className={styles.tdMuted}>—</span>}
-                      </td>
+                      </td>}
                       <td className={styles.tdActions}>
                         <button type="button" className={styles.viewBtn}
                           onClick={e => openDetail(a, e.currentTarget)}>View</button>
-                        <button type="button" className={styles.delRowBtn}
-                          onClick={() => setDeleteTarget(a)}>Delete</button>
+                        <RowMenu label={`More actions for application from ${a.applicant_name || 'applicant'}`} items={[
+                          ...(a.has_resume ? [{ label: resumeDownloadingId === a.id ? 'Downloading…' : 'Download resume', disabled: resumeDownloadingId === a.id, onClick: () => downloadResume(a) }] : []),
+                          { label: 'Delete', danger: true, onClick: () => setDeleteTarget(a) },
+                        ]} />
                       </td>
                     </tr>
                   )
@@ -509,18 +527,7 @@ export default function Applications() {
               </tbody>
             </table>
           </div>
-          <div className={styles.pagination}>
-            <span role="status">
-              Showing {(safePage - 1) * PAGE_SIZE + 1} to {Math.min(safePage * PAGE_SIZE, filtered.length)} of {filtered.length}
-            </span>
-            <span className={styles.pageBtns}>
-              <button type="button" className={styles.exportBtn} disabled={safePage <= 1}
-                onClick={() => setPage(safePage - 1)}>Previous</button>
-              <span aria-live="polite">Page {safePage} of {pageCount}</span>
-              <button type="button" className={styles.exportBtn} disabled={safePage >= pageCount}
-                onClick={() => setPage(safePage + 1)}>Next</button>
-            </span>
-          </div>
+          <Pagination table={table} total={filtered.length} pageCount={pageCount} safePage={safePage} noun="applications" />
         </>
       )}
 

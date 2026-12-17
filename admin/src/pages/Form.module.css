@@ -265,3 +265,7 @@
   .input,.textarea,select.input{font-size:16px}
   .modalActions{flex-direction:column-reverse}
 }
+
+/* Form space use: article/job forms use the full content width,
+   no narrow column with empty right side. */
+.shell{max-width:none}

@@ -194,3 +194,10 @@ a.panelRowTitle{padding:4px 0}
   .quickActions .action{padding:12px 10px;text-align:center}
 }
 @media(max-width:380px){.quickActions{grid-template-columns:1fr}}
+
+/* Recent activity: icon chip + plain sentence + relative time. */
+.activityItem{align-items:center;flex-wrap:nowrap}
+.activityIcon{flex:0 0 32px;width:32px;height:32px;border-radius:50%;background:var(--primary-dim);color:var(--primary);display:inline-flex;align-items:center;justify-content:center}
+.activityText{flex:1;min-width:0;line-height:1.5}
+.activityWhen{flex-shrink:0}
+@media(max-width:640px){.activityItem{gap:10px}.activityWhen{font-size:11px}}

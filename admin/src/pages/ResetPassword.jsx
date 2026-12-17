@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import client from '../api/client.js'
 import { serverError } from '../lib/helpers.js'
+import Icon from '../components/Icon.jsx'
 import styles from './Login.module.css'
 
 export default function ResetPassword() {
@@ -84,9 +85,9 @@ export default function ResetPassword() {
                 required autoFocus={Boolean(token)}
                 aria-invalid={Boolean(fieldErrors.next)}
                 aria-describedby={fieldErrors.next ? 'reset-next-error' : 'reset-next-hint'} />
-              <button type="button" className={styles.showBtn} onClick={() => setShowNext(v => !v)}
+              <button type="button" className={styles.showBtn} onMouseDown={e => e.preventDefault()} onClick={() => setShowNext(v => !v)}
                 aria-label={showNext ? 'Hide new password' : 'Show new password'} aria-pressed={showNext}>
-                {showNext ? 'Hide' : 'Show'}
+                <Icon name={showNext ? 'eyeOff' : 'eye'} size={20} />
               </button>
             </div>
             {fieldErrors.next
@@ -103,9 +104,9 @@ export default function ResetPassword() {
                 required
                 aria-invalid={Boolean(fieldErrors.confirm)}
                 aria-describedby={fieldErrors.confirm ? 'reset-confirm-error' : undefined} />
-              <button type="button" className={styles.showBtn} onClick={() => setShowConfirm(v => !v)}
+              <button type="button" className={styles.showBtn} onMouseDown={e => e.preventDefault()} onClick={() => setShowConfirm(v => !v)}
                 aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'} aria-pressed={showConfirm}>
-                {showConfirm ? 'Hide' : 'Show'}
+                <Icon name={showConfirm ? 'eyeOff' : 'eye'} size={20} />
               </button>
             </div>
             {fieldErrors.confirm && <span className={styles.fieldError} id="reset-confirm-error" role="alert">{fieldErrors.confirm}</span>}

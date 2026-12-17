@@ -126,3 +126,27 @@
 .emptyAction{margin-top:16px}
 details>summary{min-height:44px;display:flex;align-items:center}
 @media(max-width:640px){.input,.search{font-size:16px}}
+
+/* Password eye: clean icon inside the field, no overlapping box. */
+.passwordWrap .input{padding-right:52px}
+.showBtn{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;min-width:42px;min-height:42px;padding:0;background:none;border:none;border-radius:50%;color:var(--text-muted);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.showBtn:hover{background:var(--surface2);color:var(--primary)}
+.showBtn:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+
+.showBtn{z-index:2}
+.showBtn svg{pointer-events:none}
+button.showBtn:active{transform:translateY(-50%)}
+
+/* Toolbar space use: compact rows, search grows, controls align. */
+.headRow{margin-bottom:14px}
+.toolbar{gap:10px;margin-bottom:12px}
+.search{max-width:none;min-height:40px}
+.filterBtn{min-height:38px;display:inline-flex;align-items:center}
+.secondaryBtn{min-height:40px}
+@media(max-width:640px){.secondaryBtn{min-height:44px}}
+
+/* Security space use: password + 2FA cards side by side on
+   desktop, full width, stacked on phone. Clean UI kept. */
+.securityGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.securityGrid .card{max-width:none;width:100%}
+@media(max-width:1024px){.securityGrid{grid-template-columns:1fr}}

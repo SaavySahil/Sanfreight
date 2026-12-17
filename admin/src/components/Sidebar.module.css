@@ -132,3 +132,73 @@
 .userRole{font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin:-8px 0 12px;overflow-wrap:anywhere}
 .userEmail{overflow-wrap:anywhere}
 .badge{min-width:20px;height:20px}
+
+/* Sidebar fit: brand + footer pinned, nav scrolls inside, compact rows
+   so Users/Audit/Security stay visible at laptop heights. */
+.sidebar { height: 100%; max-height: 100dvh; padding: 18px 14px; overflow: hidden; }
+.brand { margin-bottom: 18px; flex-shrink: 0; }
+.brandLogo { height: 40px; }
+.nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.link { min-height: 40px; padding: 8px 12px; flex-shrink: 0; }
+.navSection { padding: 12px 12px 4px; flex-shrink: 0; }
+.navDivider { margin: 8px 12px 4px; flex-shrink: 0; }
+.footer { flex-shrink: 0; margin-top: 12px; padding-top: 12px; }
+.userEmail { margin-bottom: 2px; }
+.userRole { margin: 0 0 10px; }
+@media (max-width: 768px) {
+  .sidebar { height: 100dvh; width: min(300px, 86vw); }
+  .link { min-height: 44px; }
+}
+
+/* Expand/collapse: icon-only rail on desktop, phone drawer unchanged. */
+.linkIcon{display:inline-flex;flex-shrink:0;color:inherit}
+.link{gap:11px}
+.collapseBtn{
+  width:36px;height:36px;flex-shrink:0;border:1px solid var(--border);
+  background:var(--surface);border-radius:8px;color:var(--text-muted);
+  display:none;align-items:center;justify-content:center;cursor:pointer;
+}
+.collapseBtn:hover{color:var(--primary);border-color:var(--primary);background:var(--sidebar-hover)}
+.logout{display:flex;align-items:center;justify-content:center;gap:9px}
+@media (min-width: 769px) {
+  .collapseBtn{display:inline-flex}
+  .sidebar{transition:width .22s ease,padding .22s ease}
+  .sidebar.collapsed{width:78px;padding:18px 12px}
+  .collapsed .brandTop{flex-direction:column;gap:12px;align-items:center}
+  .collapsed .brandLogo{width:40px;height:40px;object-fit:contain}
+  .collapsed .link{justify-content:center;padding:10px 0;position:relative}
+  .collapsed .linkLabel,.collapsed .navSection,.collapsed .userEmail,.collapsed .userRole{display:none}
+  .collapsed .badge{position:absolute;top:3px;right:5px;min-width:17px;height:17px;font-size:9px;padding:0 4px}
+  .collapsed .navDivider{margin:8px 6px 4px}
+  .collapsed .logout{padding:10px 0}
+  .collapsed .footer{padding-left:0;padding-right:0}
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar{transition:none}
+}
+.logout .linkLabel{flex:0 1 auto}
+
+/* Invisible menu scrollbar: wheel, touch and keyboard scroll
+   still work, expanded, collapsed and phone drawer. */
+.nav{scrollbar-width:none;-ms-overflow-style:none;scrollbar-gutter:auto}
+.nav::-webkit-scrollbar{width:0;height:0;display:none}
+
+/* Collapse placement copied from Leadvio CRM: footer row above
+   the account, full width, icon + Collapse + Ctrl B; collapsed
+   state icon only, centred. Clean UI kept. */
+.collapseBtn{
+  width:100%;height:38px;border:0;background:transparent;border-radius:8px;
+  display:none;align-items:center;justify-content:flex-start;gap:9px;
+  padding:0 10px;margin-bottom:10px;color:var(--text-muted);
+  font-size:12.5px;font-weight:600;cursor:pointer;
+}
+.collapseBtn:hover{color:var(--primary);background:var(--sidebar-hover);border-color:transparent}
+.collapseBtn kbd{
+  margin-left:auto;padding:2px 5px;border:1px solid var(--border);
+  border-radius:4px;color:var(--text-muted);font:inherit;font-size:10px;
+}
+@media (min-width:769px){
+  .collapseBtn{display:flex}
+  .collapsed .collapseBtn{justify-content:center;padding:0}
+  .collapsed .brandTop{flex-direction:row;justify-content:center}
+}

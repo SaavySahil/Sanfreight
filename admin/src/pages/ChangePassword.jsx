@@ -5,6 +5,7 @@ import client from '../api/client.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { serverError } from '../lib/helpers.js'
+import Icon from '../components/Icon.jsx'
 import styles from './Admin.module.css'
 
 export default function ChangePassword() {
@@ -136,7 +137,8 @@ export default function ChangePassword() {
         <h1 className={styles.heading}>Security</h1>
       </div>
 
-      <section className={styles.card} aria-labelledby="security-password-title" style={{ marginBottom: 20 }}>
+      <div className={styles.securityGrid}>
+      <section className={styles.card} aria-labelledby="security-password-title">
         <h2 id="security-password-title" style={{ fontSize: 16, fontWeight: 700, color: 'var(--primary)' }}>
           Change Password
         </h2>
@@ -151,9 +153,9 @@ export default function ChangePassword() {
                 <input id="sec-current" type={show.current ? 'text' : 'password'} className={`${styles.input} ${errors.current ? styles.inputError : ''}`}
                   value={form.current} onChange={e => { set('current', e.target.value); setPasswordError('') }} autoComplete="current-password"
                   aria-invalid={Boolean(errors.current)} aria-describedby={errors.current ? 'sec-current-error' : undefined} />
-                <button type="button" className={styles.showBtn} onClick={() => toggleShow('current')}
+                <button type="button" className={styles.showBtn} onMouseDown={e => e.preventDefault()} onClick={() => toggleShow('current')}
                   aria-label={show.current ? 'Hide current password' : 'Show current password'} aria-pressed={show.current}>
-                  {show.current ? 'Hide' : 'Show'}
+                  <Icon name={show.current ? 'eyeOff' : 'eye'} size={20} />
                 </button>
               </div>
               {errors.current && <span className={styles.fieldError} id="sec-current-error" role="alert">{errors.current}</span>}
@@ -164,9 +166,9 @@ export default function ChangePassword() {
                 <input id="sec-next" type={show.next ? 'text' : 'password'} className={`${styles.input} ${errors.next ? styles.inputError : ''}`}
                   value={form.next} onChange={e => set('next', e.target.value)} autoComplete="new-password"
                   aria-invalid={Boolean(errors.next)} aria-describedby={errors.next ? 'sec-next-error' : 'sec-next-hint'} />
-                <button type="button" className={styles.showBtn} onClick={() => toggleShow('next')}
+                <button type="button" className={styles.showBtn} onMouseDown={e => e.preventDefault()} onClick={() => toggleShow('next')}
                   aria-label={show.next ? 'Hide new password' : 'Show new password'} aria-pressed={show.next}>
-                  {show.next ? 'Hide' : 'Show'}
+                  <Icon name={show.next ? 'eyeOff' : 'eye'} size={20} />
                 </button>
               </div>
               {errors.next
@@ -179,9 +181,9 @@ export default function ChangePassword() {
                 <input id="sec-confirm" type={show.confirm ? 'text' : 'password'} className={`${styles.input} ${errors.confirm ? styles.inputError : ''}`}
                   value={form.confirm} onChange={e => set('confirm', e.target.value)} autoComplete="new-password"
                   aria-invalid={Boolean(errors.confirm)} aria-describedby={errors.confirm ? 'sec-confirm-error' : undefined} />
-                <button type="button" className={styles.showBtn} onClick={() => toggleShow('confirm')}
+                <button type="button" className={styles.showBtn} onMouseDown={e => e.preventDefault()} onClick={() => toggleShow('confirm')}
                   aria-label={show.confirm ? 'Hide confirm password' : 'Show confirm password'} aria-pressed={show.confirm}>
-                  {show.confirm ? 'Hide' : 'Show'}
+                  <Icon name={show.confirm ? 'eyeOff' : 'eye'} size={20} />
                 </button>
               </div>
               {errors.confirm && <span className={styles.fieldError} id="sec-confirm-error" role="alert">{errors.confirm}</span>}
@@ -328,9 +330,9 @@ export default function ChangePassword() {
                   <input id="sec-2fa-disable-password" type={show.disable ? 'text' : 'password'} className={styles.input}
                     autoComplete="current-password" value={disableForm.password}
                     onChange={e => { setDisableForm(prev => ({ ...prev, password: e.target.value })); setDisableError('') }} />
-                  <button type="button" className={styles.showBtn} onClick={() => toggleShow('disable')}
+                  <button type="button" className={styles.showBtn} onMouseDown={e => e.preventDefault()} onClick={() => toggleShow('disable')}
                     aria-label={show.disable ? 'Hide password' : 'Show password'} aria-pressed={show.disable}>
-                    {show.disable ? 'Hide' : 'Show'}
+                    <Icon name={show.disable ? 'eyeOff' : 'eye'} size={20} />
                   </button>
                 </div>
               </div>
@@ -361,6 +363,7 @@ export default function ChangePassword() {
           </form>
         )}
       </section>
+      </div>
     </div>
   )
 }

@@ -73,6 +73,26 @@ function SessionWarning() {
 
 export default function Layout() {
   const [isSidebarOpen, setSidebarOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => {
+    try { return localStorage.getItem('sf-sidebar-collapsed') === '1' } catch { return false }
+  })
+  function toggleCollapse() {
+    setCollapsed(v => {
+      try { localStorage.setItem('sf-sidebar-collapsed', v ? '0' : '1') } catch { /* ignore */ }
+      return !v
+    })
+  }
+  // Ctrl/Cmd+B toggles the desktop sidebar, same as Leadvio CRM.
+  useEffect(() => {
+    function onKey(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b'
+        && window.matchMedia('(min-width: 769px)').matches) {
+        e.preventDefault(); toggleCollapse()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
   const toggleRef = useRef(null)
   const wrapperRef = useRef(null)
 
@@ -140,10 +160,10 @@ export default function Layout() {
       <div
         ref={wrapperRef}
         id="admin-sidebar"
-        className={`${styles.sidebarWrapper} ${isSidebarOpen ? styles.open : ''}`}
+        className={`${styles.sidebarWrapper} ${isSidebarOpen ? styles.open : ''} ${collapsed ? styles.collapsed : ''}`}
       >
         <div className={styles.overlay} onClick={() => closeSidebar(true)} aria-hidden="true" />
-        <Sidebar onClose={closeSidebar} />
+        <Sidebar onClose={closeSidebar} collapsed={collapsed} onToggleCollapse={toggleCollapse} />
       </div>
 
       <main className={styles.main} id="main-content" tabIndex={-1}>
