@@ -105,8 +105,9 @@ export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }
         {onToggleCollapse && (
           <button type="button" className={styles.collapseBtn} onClick={onToggleCollapse}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!collapsed} title={collapsed ? 'Expand sidebar' : undefined}>
-            <Icon name={collapsed ? 'panelOpen' : 'panelClose'} size={17} />
+            aria-expanded={!collapsed}
+            title={collapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}>
+            <Icon name={collapsed ? 'panelOpen' : 'panelClose'} size={19} strokeWidth={2.1} />
             {!collapsed && <span>Collapse</span>}
             {!collapsed && <kbd>Ctrl B</kbd>}
           </button>
