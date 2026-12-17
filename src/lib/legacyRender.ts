@@ -70,3 +70,37 @@ export function splitBullets(text: string | null): string[] {
     .map((line) => line.replace(/^[-•]\s*/, "").trim())
     .filter(Boolean);
 }
+
+const RICH_ALLOWED = new Set(["p","h2","h3","ul","ol","li","blockquote","b","strong","i","em","a","br"]);
+
+/** CMS editor HTML -> safe website HTML. Allowlist tags, no attributes except safe links. Plain text becomes paragraphs. */
+export function sanitizeRichHtml(input: string | null | undefined): string {
+  if (!input) return "";
+  if (!/<[a-z][\s\S]*>/i.test(input)) {
+    return input.split(/\n{2,}/).map(p => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
+  }
+  let html = input.replace(/<(script|style|iframe|object|embed|form)[\s\S]*?<\/\1\s*>/gi, "");
+  html = html.replace(/<\/?([a-z][a-z0-9]*)\b([^>]*)>/gi, (m, tagRaw, attrs) => {
+    const tag = String(tagRaw).toLowerCase();
+    if (!RICH_ALLOWED.has(tag)) return "";
+    if (m.startsWith("</")) return `</${tag}>`;
+    if (tag === "br") return "<br>";
+    if (tag === "a") {
+      const href = /href\s*=\s*"([^"]*)"|href\s*=\s*'([^']*)'/i.exec(attrs);
+      const url = (href?.[1] || href?.[2] || "").trim();
+      return /^https?:\/\//i.test(url) ? `<a href="${escapeHtml(url)}" rel="noopener noreferrer">` : "<a>";
+    }
+    return `<${tag}>`;
+  });
+  return html;
+}
+
+/** Requirements editor HTML -> bullet lines keeping inline bold/italic/links. */
+export function richBullets(input: string | null | undefined): string[] {
+  if (!input) return [];
+  const li = [...input.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi)].map(m => sanitizeRichHtml(m[1]).replace(/<\/?p>/g, "").trim());
+  if (li.length) return li.filter(Boolean);
+  return splitBullets(input.replace(/<\/(p|div|h2|h3|blockquote)>/gi, "\n").replace(/<br\s*\/?>/gi, "\n"))
+    .map(line => sanitizeRichHtml(line).replace(/<\/?p>/g, "").trim())
+    .filter(Boolean);
+}

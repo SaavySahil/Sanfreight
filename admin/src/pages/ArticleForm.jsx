@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client, { API_BASE } from '../api/client.js'
 import { useToast } from '../context/ToastContext.jsx'
 import RichEditor from '../components/RichEditor.jsx'
+import ConfirmModal from '../components/ConfirmModal.jsx'
 import RevisionHistory from '../components/RevisionHistory.jsx'
 import { useFormDraft } from '../hooks/useFormDraft.js'
 import {
@@ -58,6 +59,7 @@ export default function ArticleForm() {
   const [loaded, setLoaded] = useState(!isEdit)
   const [errors, setErrors] = useState({})
   const [uploading, setUploading] = useState(false)
+  const [leaveOpen, setLeaveOpen] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
   const slugTouched = useRef(isEdit)
   const initRef = useRef(false)
@@ -141,7 +143,7 @@ export default function ArticleForm() {
   })
 
   function handleCancel() {
-    if (draft.dirty && !window.confirm('You have unsaved changes. Leave without saving? Your draft stays saved in this browser.')) return
+    if (draft.dirty) { setLeaveOpen(true); return }
     navigate('/articles')
   }
 
@@ -345,6 +347,16 @@ export default function ArticleForm() {
           <p className={styles.autosaveNote}>Draft autosaved in this browser at {draft.autosavedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>
         )}
       </div>
+      {leaveOpen && (
+        <ConfirmModal
+          title="Leave without saving?"
+          message="You have unsaved changes. Your draft stays saved in this browser, so you can come back to it."
+          confirmLabel="Leave"
+          tone="primary"
+          onConfirm={() => navigate('/articles')}
+          onCancel={() => setLeaveOpen(false)}
+        />
+      )}
     </div>
   )
 }

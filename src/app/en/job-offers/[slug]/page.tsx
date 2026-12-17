@@ -6,7 +6,7 @@ import { getJobBySlug, type Job } from "@/lib/api";
 import PageTransition from "@/components/PageTransition";
 import { withSolutionsNav } from "@/lib/solutionsNavMarkup";
 import teamMembers from "@/app/teamMembers.json";
-import { escapeHtml, removeEmbeddedScripts, safeArticleImageUrl, splitBullets } from "@/lib/legacyRender";
+import { escapeHtml, removeEmbeddedScripts, richBullets, safeArticleImageUrl, sanitizeRichHtml } from "@/lib/legacyRender";
 
 export const revalidate = 10;
 
@@ -72,9 +72,9 @@ const OLD_DESC_MARKER = '<div class="description" data-animation="reveal-lines">
 const LISTS_INNER_MARKER = '<div class="module module-lists"';
 const SECTION_END_MARKER = "</div></section>";
 
-function renderBullet(text: string): string {
+function renderBullet(html: string): string {
   return `<div class="options-texts">
-                                                        ${escapeHtml(text)}                                                    </div>
+                                                        ${html}                                                    </div>
 
 <div class="separator"></div>`;
 }
@@ -118,9 +118,9 @@ function renderJobHtml(job: Job, base: LegacyPageData): string {
     const pEnd = html.indexOf("</p>", pStart);
     if (pEnd !== -1) {
       html =
-        html.slice(0, pStart) +
-        escapeHtml(job.description || "") +
-        html.slice(pEnd);
+        html.slice(0, descStart + OLD_DESC_MARKER.length - "<p>".length) +
+        sanitizeRichHtml(job.description || "") +
+        html.slice(pEnd + "</p>".length);
     }
   }
 
@@ -131,7 +131,7 @@ function renderJobHtml(job: Job, base: LegacyPageData): string {
     const innerStart = innerIdx + innerMarker.length;
     const sectionEndIdx = html.indexOf(SECTION_END_MARKER, innerStart);
     if (innerIdx !== -1 && sectionEndIdx !== -1) {
-      const bullets = splitBullets(job.requirements);
+      const bullets = richBullets(job.requirements);
       html =
         html.slice(0, innerStart) + renderRequirementsCard(bullets) + html.slice(sectionEndIdx);
     }

@@ -12,6 +12,7 @@ import {
   formatSlashDate,
   removeEmbeddedScripts,
   safeArticleImageUrl,
+  sanitizeRichHtml,
 } from "@/lib/legacyRender";
 
 export const revalidate = 10;
@@ -76,7 +77,7 @@ function renderArticleHtml(article: Article, base: LegacyPageData): string {
 
   if (bodyStartIdx === -1 || bodyEndIdx === -1) return html;
 
-  return html.slice(0, bodyStartIdx) + (article.body || "") + html.slice(bodyEndIdx);
+  return html.slice(0, bodyStartIdx) + sanitizeRichHtml(article.body || "") + html.slice(bodyEndIdx);
 }
 
 export async function generateMetadata({ params }: PageProps) {

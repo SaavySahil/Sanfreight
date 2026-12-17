@@ -1,15 +1,120 @@
+import { useEffect, useRef, useState } from 'react'
 import styles from './ConfirmModal.module.css'
 
-export default function ConfirmModal({ message, onConfirm, onCancel, confirmLabel = 'Delete' }) {
+/**
+ * Own in-app dialogs. Never use native browser dialogs in the CMS:
+ * native browser dialogs look foreign and break the clean admin design.
+ */
+
+function useDialog(onCancel) {
+  const modalRef = useRef(null)
+  const cancelRef = useRef(onCancel)
+  cancelRef.current = onCancel
+
+  useEffect(() => {
+    const previouslyFocused = document.activeElement
+    const modal = modalRef.current
+    const focusables = () =>
+      modal ? [...modal.querySelectorAll('button, input, [href], [tabindex]:not([tabindex="-1"])')].filter(el => !el.disabled) : []
+
+    // Focus the first field, or the safe (Cancel) action for confirmations.
+    const first = modal?.querySelector('input') || focusables()[0]
+    first?.focus()
+    if (first?.tagName === 'INPUT') first.select?.()
+
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        cancelRef.current()
+      } else if (e.key === 'Tab') {
+        const items = focusables()
+        if (!items.length) return
+        const firstEl = items[0]
+        const lastEl = items[items.length - 1]
+        if (e.shiftKey && document.activeElement === firstEl) {
+          e.preventDefault()
+          lastEl.focus()
+        } else if (!e.shiftKey && document.activeElement === lastEl) {
+          e.preventDefault()
+          firstEl.focus()
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey, true)
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      document.body.style.overflow = prevOverflow
+      previouslyFocused?.focus?.()
+    }
+  }, [])
+
+  return modalRef
+}
+
+export default function ConfirmModal({ title, message, onConfirm, onCancel, confirmLabel = 'Delete', tone }) {
+  const modalRef = useDialog(onCancel)
+  const danger = tone ? tone === 'danger' : confirmLabel === 'Delete'
   return (
-    <div className={styles.overlay} role="dialog" aria-modal="true" aria-labelledby="confirm-msg">
-      <div className={styles.modal}>
+    <div className={styles.overlay} onMouseDown={e => { if (e.target === e.currentTarget) onCancel() }}>
+      <div ref={modalRef} className={styles.modal} role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
+        {title && <h2 className={styles.title} id="confirm-title">{title}</h2>}
         <p className={styles.msg} id="confirm-msg">{message}</p>
         <div className={styles.actions}>
-          <button className={styles.cancel} onClick={onCancel} autoFocus>Cancel</button>
-          <button className={styles.confirm} onClick={onConfirm}>{confirmLabel}</button>
+          <button type="button" className={styles.cancel} onClick={onCancel}>Cancel</button>
+          <button type="button" className={danger ? styles.confirm : styles.confirmPrimary} onClick={onConfirm}>{confirmLabel}</button>
         </div>
       </div>
+    </div>
+  )
+}
+
+export function PromptModal({
+  title, label, initialValue = '', placeholder, confirmLabel = 'Add',
+  validate, hint, onConfirm, onCancel,
+}) {
+  const [value, setValue] = useState(initialValue)
+  const [error, setError] = useState('')
+  const modalRef = useDialog(onCancel)
+
+  function submit(e) {
+    e.preventDefault()
+    const v = value.trim()
+    const err = validate ? validate(v) : (!v ? 'This field is required.' : '')
+    if (err) {
+      setError(err)
+      return
+    }
+    onConfirm(v)
+  }
+
+  return (
+    <div className={styles.overlay} onMouseDown={e => { if (e.target === e.currentTarget) onCancel() }}>
+      <form ref={modalRef} className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="prompt-title" onSubmit={submit} noValidate>
+        <h2 className={styles.title} id="prompt-title">{title}</h2>
+        <label className={styles.fieldLabel} htmlFor="prompt-input">{label}</label>
+        <input
+          id="prompt-input"
+          className={`${styles.input} ${error ? styles.inputError : ''}`}
+          type="url"
+          inputMode="url"
+          autoComplete="off"
+          spellCheck="false"
+          value={value}
+          placeholder={placeholder}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'prompt-error' : hint ? 'prompt-hint' : undefined}
+          onChange={e => { setValue(e.target.value); if (error) setError('') }}
+        />
+        {error
+          ? <p className={styles.error} id="prompt-error" role="alert">{error}</p>
+          : hint && <p className={styles.hint} id="prompt-hint">{hint}</p>}
+        <div className={styles.actions}>
+          <button type="button" className={styles.cancel} onClick={onCancel}>Cancel</button>
+          <button type="submit" className={styles.confirmPrimary}>{confirmLabel}</button>
+        </div>
+      </form>
     </div>
   )
 }
