@@ -72,48 +72,6 @@ def admin_delete_enquiry(current_user, enquiry_id):
     db.session.delete(e); db.session.commit()
     return jsonify({'message': 'Deleted'})
 
-# ---- Media ----
-def _media_dirs():
-    root = current_app.config['UPLOAD_FOLDER']
-    return {'images': os.path.join(root,'images'), 'resumes': os.path.join(root,'resumes'), '': root}
-
-@extra_bp.route('/admin/media', methods=['GET'])
-@token_required
-def admin_list_media(current_user):
-    items = []
-    for folder, path in _media_dirs().items():
-        if not os.path.isdir(path): continue
-        for name in os.listdir(path):
-            fp = os.path.join(path, name)
-            if not os.path.isfile(fp): continue
-            st = os.stat(fp)
-            rel = f'{folder}/{name}' if folder else name
-            items.append({'name': name, 'filename': name, 'folder': folder or None, 'path': rel,
-                          'url': f"{request.host_url.rstrip('/')}/api/uploads/{rel}",
-                          'size': st.st_size,
-                          'modified': datetime.utcfromtimestamp(st.st_mtime).isoformat()})
-    items.sort(key=lambda x: x['modified'], reverse=True)
-    return jsonify(items)
-
-@extra_bp.route('/admin/media/<path:filename>', methods=['DELETE'])
-@token_required
-def admin_delete_media(current_user, filename):
-    # Path-safe: only a bare filename inside a known upload folder
-    parts = [p for p in filename.replace('\\','/').split('/') if p not in ('','.', '..')]
-    if not parts or len(parts) > 2: return err('Invalid filename')
-    name = os.path.basename(parts[-1])
-    folder = parts[0] if len(parts) == 2 else (request.args.get('folder') or '')
-    dirs = _media_dirs()
-    candidates = [dirs[folder]] if folder in ('images','resumes') else list(dirs.values())
-    root = os.path.realpath(current_app.config['UPLOAD_FOLDER'])
-    for d in candidates:
-        fp = os.path.realpath(os.path.join(d, name))
-        if fp.startswith(root + os.sep) and os.path.isfile(fp):
-            os.remove(fp)
-            record_audit(current_user, 'media.delete', 'media', name); db.session.commit()
-            return jsonify({'message': 'Deleted', 'filename': name})
-    return err('File not found', 404)
-
 # ---- Users (admin only) ----
 def _admin_count():
     return AdminUser.query.filter(AdminUser.role == 'admin', AdminUser.is_active.is_(True)).count()

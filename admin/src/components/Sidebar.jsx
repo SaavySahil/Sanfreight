@@ -11,8 +11,6 @@ const NAV = [
   { to: '/jobs',         label: 'Jobs' },
   { to: '/applications', label: 'Applications', badgeKey: 'new_applications' },
   { to: '/enquiries',    label: 'Enquiries', badgeKey: 'new_enquiries' },
-  { to: '/content',      label: 'Website Content' },
-  { to: '/media',        label: 'Media Library' },
 ]
 
 const ADMIN_NAV = [

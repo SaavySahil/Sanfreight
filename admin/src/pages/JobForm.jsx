@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client, { API_BASE } from '../api/client.js'
 import { useToast } from '../context/ToastContext.jsx'
 import RichEditor from '../components/RichEditor.jsx'
-import MediaPicker from '../components/MediaPicker.jsx'
 import RevisionHistory from '../components/RevisionHistory.jsx'
 import { useFormDraft } from '../hooks/useFormDraft.js'
 import {
@@ -51,7 +50,7 @@ export default function JobForm() {
   const [loaded, setLoaded] = useState(!isEdit)
   const [errors, setErrors] = useState({})
   const [showPreview, setShowPreview] = useState(false)
-  const [pickerOpen, setPickerOpen] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const slugTouched = useRef(isEdit)
   const initRef = useRef(false)
 
@@ -94,6 +93,19 @@ export default function JobForm() {
     }
     setErrors(e)
     return Object.keys(e).length === 0
+  }
+
+  async function handleImageUpload(e) {
+    const file = e.target.files[0]
+    if (!file) return
+    setUploading(true)
+    try {
+      const fd = new FormData()
+      fd.append('image', file)
+      const res = await client.post('/api/admin/upload', fd)
+      set('og_image', res.data.url || res.data.path || '')
+    } catch (err) { addToast(serverError(err, 'Upload failed'), 'error') }
+    finally { setUploading(false); e.target.value = '' }
   }
 
   const saveMutation = useMutation({
@@ -296,10 +308,8 @@ export default function JobForm() {
           <div className={styles.field}>
             <label className={styles.label}>Social Share Image (OG Image)</label>
             <input className={styles.input} value={form.og_image}
-              onChange={e => set('og_image', e.target.value)} placeholder="Image URL, or pick from media" />
-            <button type="button" className={styles.pickBtn} onClick={() => setPickerOpen(true)}>
-              Choose from Media Library
-            </button>
+              onChange={e => set('og_image', e.target.value)} placeholder="Image URL, or upload below" />
+            <input type="file" accept="image/*" onChange={handleImageUpload} className={styles.input} />{uploading && <p className={styles.hint}>Uploading…</p>}
             {form.og_image && (
               <img src={resolvePreviewUrl(form.og_image)} alt="Social share preview"
                 style={{ maxWidth: 180, borderRadius: 6, display: 'block' }} />
@@ -324,11 +334,6 @@ export default function JobForm() {
           <p className={styles.autosaveNote}>Draft autosaved in this browser at {draft.autosavedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>
         )}
       </div>
-
-      {pickerOpen && (
-        <MediaPicker title="Choose social share image"
-          onPick={url => set('og_image', url)} onClose={() => setPickerOpen(false)} />
-      )}
     </div>
   )
 }

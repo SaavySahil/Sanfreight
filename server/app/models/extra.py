@@ -58,3 +58,4 @@ class PageView(db.Model):
     def to_dict(self):
         return {'id': self.id, 'path': self.path, 'referrer': self.referrer,
                 'created_at': self.created_at.isoformat() if self.created_at else None}
+

@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client, { API_BASE } from '../api/client.js'
 import { useToast } from '../context/ToastContext.jsx'
 import RichEditor from '../components/RichEditor.jsx'
-import MediaPicker from '../components/MediaPicker.jsx'
 import RevisionHistory from '../components/RevisionHistory.jsx'
 import { useFormDraft } from '../hooks/useFormDraft.js'
 import {
@@ -60,7 +59,6 @@ export default function ArticleForm() {
   const [errors, setErrors] = useState({})
   const [uploading, setUploading] = useState(false)
   const [showPreview, setShowPreview] = useState(false)
-  const [pickerFor, setPickerFor] = useState(null)
   const slugTouched = useRef(isEdit)
   const initRef = useRef(false)
 
@@ -105,7 +103,7 @@ export default function ArticleForm() {
     return Object.keys(e).length === 0
   }
 
-  async function handleThumbnailChange(e) {
+  async function handleImageUpload(field, e) {
     const file = e.target.files[0]
     if (!file) return
     setUploading(true)
@@ -113,10 +111,9 @@ export default function ArticleForm() {
       const fd = new FormData()
       fd.append('image', file)
       const res = await client.post('/api/admin/upload', fd)
-      set('thumbnail', res.data.url || res.data.path || '')
-      qc.invalidateQueries({ queryKey: ['admin-media'] })
+      set(field, res.data.url || res.data.path || '')
     } catch (err) { addToast(serverError(err, 'Upload failed'), 'error') }
-    finally { setUploading(false) }
+    finally { setUploading(false); e.target.value = '' }
   }
 
   const saveMutation = useMutation({
@@ -287,10 +284,7 @@ export default function ArticleForm() {
 
         <div className={styles.field}>
           <label className={styles.label}>Thumbnail</label>
-          <input type="file" accept="image/*" onChange={handleThumbnailChange} className={styles.input} />
-          <button type="button" className={styles.pickBtn} onClick={() => setPickerFor('thumbnail')}>
-            Choose from Media Library
-          </button>
+          <input type="file" accept="image/*" onChange={e => handleImageUpload('thumbnail', e)} className={styles.input} />
           {uploading && <p className={styles.hint}>Uploading…</p>}
           {form.thumbnail && (
             <div>
@@ -325,10 +319,8 @@ export default function ArticleForm() {
           <div className={styles.field}>
             <label className={styles.label}>Social Share Image (OG Image)</label>
             <input className={styles.input} value={form.og_image}
-              onChange={e => set('og_image', e.target.value)} placeholder="Image URL, or pick from media" />
-            <button type="button" className={styles.pickBtn} onClick={() => setPickerFor('og_image')}>
-              Choose from Media Library
-            </button>
+              onChange={e => set('og_image', e.target.value)} placeholder="Image URL, or upload below" />
+            <input type="file" accept="image/*" onChange={e => handleImageUpload('og_image', e)} className={styles.input} />
             {form.og_image && (
               <img src={resolvePreviewUrl(form.og_image)} alt="Social share preview"
                 style={{ maxWidth: 180, borderRadius: 6, display: 'block' }} />
@@ -353,14 +345,6 @@ export default function ArticleForm() {
           <p className={styles.autosaveNote}>Draft autosaved in this browser at {draft.autosavedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>
         )}
       </div>
-
-      {pickerFor && (
-        <MediaPicker
-          title={pickerFor === 'og_image' ? 'Choose social share image' : 'Choose thumbnail'}
-          onPick={url => set(pickerFor, url)}
-          onClose={() => setPickerFor(null)}
-        />
-      )}
     </div>
   )
 }

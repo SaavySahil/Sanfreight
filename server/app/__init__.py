@@ -79,14 +79,12 @@ def create_app(config_name=None):
     from .routes.auth import auth_bp
     from .routes.jobs import jobs_bp
     from .routes.applications import applications_bp
-    from .routes.content import content_bp
     from .routes.articles import articles_bp
     from .routes.admin_extra import extra_bp
 
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(jobs_bp, url_prefix='/api')
     app.register_blueprint(applications_bp, url_prefix='/api')
-    app.register_blueprint(content_bp, url_prefix='/api')
     app.register_blueprint(articles_bp, url_prefix='/api')
     app.register_blueprint(extra_bp, url_prefix='/api')
 
@@ -180,20 +178,10 @@ def _ensure_columns():
 
 def _seed_defaults():
     from .models.admin import AdminUser
-    from .models.content import ContentField
 
     if AdminUser.query.count() == 0:
         admin = AdminUser(email='admin@sanfreight.com', name='Admin', role='admin', is_active=True)
         admin.set_password('Admin@123')
         db.session.add(admin)
-
-    default_fields = {
-        'home_hero_tagline': 'Connecting Your Business To Opportunities Across Global Markets',
-        'about_summary': 'Sanfreight Logistics delivers integrated logistics solutions that simplify global trade — from air and ocean freight to customs clearance and end-to-end supply chain management.',
-        'careers_hero_tagline': 'Build Your Career With Us',
-    }
-    for key, value in default_fields.items():
-        if not ContentField.query.get(key):
-            db.session.add(ContentField(key=key, value=value))
 
     db.session.commit()
