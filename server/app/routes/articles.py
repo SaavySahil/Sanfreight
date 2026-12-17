@@ -4,6 +4,7 @@ from ..extensions import db
 from ..models.article import Article
 from ..utils.auth_middleware import token_required
 from ..utils.file_handler import save_image
+from ..utils.revalidate import notify_website
 
 articles_bp = Blueprint('articles', __name__)
 
@@ -82,6 +83,7 @@ def admin_create_article(current_user):
     )
     db.session.add(article)
     db.session.commit()
+    notify_website(['cms-articles', f'cms-article-{article.slug}'])
     return jsonify(article.to_dict(full=True)), 201
 
 
@@ -104,6 +106,7 @@ def admin_update_article(current_user, article_id):
             article.published_at = None
 
     db.session.commit()
+    notify_website(['cms-articles', f'cms-article-{article.slug}'])
     return jsonify(article.to_dict(full=True))
 
 
@@ -111,6 +114,8 @@ def admin_update_article(current_user, article_id):
 @token_required
 def admin_delete_article(current_user, article_id):
     article = Article.query.get_or_404(article_id)
+    slug = article.slug
     db.session.delete(article)
     db.session.commit()
+    notify_website(['cms-articles', f'cms-article-{slug}'])
     return jsonify({'message': 'Article deleted'})

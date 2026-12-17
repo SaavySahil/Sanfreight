@@ -14,7 +14,7 @@ import {
   safeArticleImageUrl,
 } from "@/lib/legacyRender";
 
-export const revalidate = 60;
+export const revalidate = 10;
 
 interface PageProps {
   params: Promise<{ slug: string }>;

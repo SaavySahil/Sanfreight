@@ -12,7 +12,7 @@ export const metadata = {
   description: "Current open positions at Sanfreight Logistics.",
 };
 
-export const revalidate = 60;
+export const revalidate = 10;
 
 const CARDS_START_MARKER = "<!-- Put content here  -->";
 const CARD_END_MARKER = '<div class="separator"></div></div>';

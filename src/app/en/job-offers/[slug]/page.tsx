@@ -8,7 +8,7 @@ import { withSolutionsNav } from "@/lib/solutionsNavMarkup";
 import teamMembers from "@/app/teamMembers.json";
 import { escapeHtml, removeEmbeddedScripts, splitBullets } from "@/lib/legacyRender";
 
-export const revalidate = 60;
+export const revalidate = 10;
 
 interface PageProps {
   params: Promise<{ slug: string }>;

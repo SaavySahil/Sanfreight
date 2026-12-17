@@ -29,10 +29,10 @@ export interface Job {
   updated_at: string;
 }
 
-async function apiGet<T>(path: string): Promise<T | null> {
+async function apiGet<T>(path: string, tags: string[]): Promise<T | null> {
   try {
     const res = await fetch(`${API_BASE}${path}`, {
-      next: { revalidate: 60 },
+      next: { revalidate: 10, tags },
     });
     if (!res.ok) return null;
     return (await res.json()) as T;
@@ -42,17 +42,17 @@ async function apiGet<T>(path: string): Promise<T | null> {
 }
 
 export async function getArticles(): Promise<Article[]> {
-  return (await apiGet<Article[]>("/api/articles")) ?? [];
+  return (await apiGet<Article[]>("/api/articles", ["cms-articles"])) ?? [];
 }
 
 export async function getArticleBySlug(slug: string): Promise<Article | null> {
-  return apiGet<Article>(`/api/articles/${encodeURIComponent(slug)}`);
+  return apiGet<Article>(`/api/articles/${encodeURIComponent(slug)}`, ["cms-articles", `cms-article-${slug}`]);
 }
 
 export async function getJobs(): Promise<Job[]> {
-  return (await apiGet<Job[]>("/api/jobs")) ?? [];
+  return (await apiGet<Job[]>("/api/jobs", ["cms-jobs"])) ?? [];
 }
 
 export async function getJobBySlug(slug: string): Promise<Job | null> {
-  return apiGet<Job>(`/api/jobs/${encodeURIComponent(slug)}`);
+  return apiGet<Job>(`/api/jobs/${encodeURIComponent(slug)}`, ["cms-jobs", `cms-job-${slug}`]);
 }

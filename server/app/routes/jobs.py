@@ -2,6 +2,7 @@ from flask import Blueprint, request, jsonify
 from ..extensions import db
 from ..models.job import Job
 from ..utils.auth_middleware import token_required
+from ..utils.revalidate import notify_website
 
 jobs_bp = Blueprint('jobs', __name__)
 
@@ -47,6 +48,7 @@ def admin_create_job(current_user):
     )
     db.session.add(job)
     db.session.commit()
+    notify_website(['cms-jobs', f'cms-job-{job.slug}'])
     return jsonify(job.to_dict()), 201
 
 
@@ -61,6 +63,7 @@ def admin_update_job(current_user, job_id):
             setattr(job, field, data[field])
 
     db.session.commit()
+    notify_website(['cms-jobs', f'cms-job-{job.slug}'])
     return jsonify(job.to_dict())
 
 
@@ -68,6 +71,8 @@ def admin_update_job(current_user, job_id):
 @token_required
 def admin_delete_job(current_user, job_id):
     job = Job.query.get_or_404(job_id)
+    slug = job.slug
     db.session.delete(job)
     db.session.commit()
+    notify_website(['cms-jobs', f'cms-job-{slug}'])
     return jsonify({'message': 'Job deleted'})

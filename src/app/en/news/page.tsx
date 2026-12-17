@@ -18,7 +18,7 @@ export const metadata = {
     "Latest news, insights, and updates from Sanfreight Logistics on global trade, freight, and supply chain management.",
 };
 
-export const revalidate = 60;
+export const revalidate = 10;
 
 const CARDS_START_MARKER = "<!-- Put content here  -->";
 const CARD_END_MARKER = '<div class="separator"></div></a>';
