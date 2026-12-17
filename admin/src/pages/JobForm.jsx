@@ -12,6 +12,7 @@ import {
   plainText, serverError, slugify, toLocalInput,
 } from '../lib/helpers.js'
 import styles from './Form.module.css'
+import Select from '../components/Select.jsx'
 
 // A new job starts inactive so it never goes live by accident.
 const INITIAL = {
@@ -394,12 +395,13 @@ export default function JobForm() {
           <div className={styles.row2}>
             <div className={styles.field}>
               <label className={styles.label} htmlFor="job-status">Status</label>
-              <select id="job-status" className={styles.input} value={form.status}
-                onChange={e => set('status', e.target.value)}>
-                <option value="inactive">Inactive (hidden)</option>
-                <option value="active">Active (live on Careers page)</option>
-                <option value="scheduled">Scheduled</option>
-              </select>
+              <Select id="job-status" value={form.status} ariaLabel="Status"
+                onChange={v => set('status', v)}
+                options={[
+                  { value: 'inactive', label: 'Inactive', hint: 'Hidden from website' },
+                  { value: 'active', label: 'Active', hint: 'Live on Careers page' },
+                  { value: 'scheduled', label: 'Scheduled' },
+                ]} />
               <span className={styles.hint}>{statusNote}</span>
             </div>
             <div className={styles.field}>
@@ -473,12 +475,13 @@ export default function JobForm() {
           <div className={styles.row2}>
             <div className={styles.field}>
               <label className={styles.label} htmlFor="job-type">Type</label>
-              <select id="job-type" className={styles.input} value={form.type}
-                onChange={e => set('type', e.target.value)}>
-                <option value="full-time">Full-Time</option>
-                <option value="part-time">Part-Time</option>
-                <option value="contract">Contract</option>
-              </select>
+              <Select id="job-type" value={form.type} ariaLabel="Type"
+                onChange={v => set('type', v)}
+                options={[
+                  { value: 'full-time', label: 'Full-Time' },
+                  { value: 'part-time', label: 'Part-Time' },
+                  { value: 'contract', label: 'Contract' },
+                ]} />
             </div>
             <div className={styles.field}>
               <label className={styles.label} htmlFor="job-published-at">

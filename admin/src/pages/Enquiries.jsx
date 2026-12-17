@@ -12,6 +12,7 @@ import { useToast } from '../context/ToastContext.jsx'
 import { asArray, asRecord, digits, fmtDate, fmtDateTime, saveBlob, serverError, whatsappUrl } from '../lib/helpers.js'
 import list from './ListPage.module.css'
 import styles from './Admin.module.css'
+import Select from '../components/Select.jsx'
 
 // The server accepts exactly these three; 'closed' was offered before and
 // every save to it failed, so it only appears as a filter if old rows use it.
@@ -466,15 +467,14 @@ export default function Enquiries() {
 
             <div className={styles.field}>
               <label className={styles.label} htmlFor="enquiry-status">Status</label>
-              <select id="enquiry-status" className={styles.input}
+              <Select id="enquiry-status" ariaLabel="Status"
                 value={STATUSES.includes(selected.status) ? selected.status : 'read'}
                 disabled={statusMutation.isPending}
-                onChange={e => statusMutation.mutate({
-                  id: selected.id, status: e.target.value,
+                onChange={v => statusMutation.mutate({
+                  id: selected.id, status: v,
                   prevStatus: selected.status || 'new', name: selected.name,
-                })}>
-                {STATUSES.map(s => <option key={s} value={s}>{label(s)}</option>)}
-              </select>
+                })}
+                options={STATUSES.map(s => ({ value: s, label: label(s) }))} />
             </div>
 
             <div className={styles.btnRow}>

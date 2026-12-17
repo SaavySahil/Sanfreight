@@ -1,0 +1,50 @@
+/* Custom dropdown, same clean UI as every other admin control:
+   white surface, thin border, navy primary, radius 10. */
+.wrap{display:block;width:100%}
+.compactWrap{display:inline-flex;width:auto}
+.btn{
+  width:100%;min-height:44px;display:flex;align-items:center;gap:8px;
+  padding:10px 12px 10px 14px;background:#fff;border:1px solid var(--border);
+  border-radius:var(--radius);color:var(--text);font-size:13.5px;font-weight:500;
+  cursor:pointer;text-align:left;transition:border-color .15s,box-shadow .15s;
+}
+.btn:hover:not(:disabled){border-color:#CBD5E1}
+.btn:focus-visible,.btn.open{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-dim)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.compact{min-height:40px;padding:8px 10px 8px 13px;font-size:13px;font-weight:600;white-space:nowrap}
+.value{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.placeholder{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted)}
+.chev{flex:0 0 auto;color:var(--text-muted);transition:transform .15s}
+.chevUp{transform:rotate(180deg)}
+
+.menu{
+  position:fixed;z-index:1600;background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;box-shadow:0 18px 48px rgba(15,23,42,.18);padding:6px;
+  display:flex;flex-direction:column;overflow:hidden;
+  animation:selIn .12s ease-out;
+}
+@keyframes selIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.menu{animation:none}.chev{transition:none}}
+.searchRow{padding:2px 2px 8px}
+.searchInput{
+  width:100%;min-height:40px;padding:8px 12px;border:1px solid var(--border);
+  border-radius:8px;background:var(--bg);color:var(--text);font-size:13.5px;outline:none;
+}
+.searchInput:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-dim)}
+.list{overflow-y:auto;overscroll-behavior:contain}
+.option{
+  width:100%;min-height:42px;display:flex;align-items:center;gap:10px;
+  padding:9px 11px;border:none;background:none;border-radius:8px;cursor:pointer;
+  color:var(--text);font-size:13.5px;font-weight:500;text-align:left;
+}
+.option.active{background:var(--surface2)}
+.option.selected{color:var(--primary);font-weight:700}
+.optText{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.hint{font-size:12px;font-weight:400;color:var(--text-muted)}
+.empty{padding:14px 11px;font-size:13px;color:var(--text-muted);text-align:center}
+@media(max-width:640px){
+  .btn{min-height:46px;font-size:16px}
+  .compact{min-height:44px;font-size:14px}
+  .option{min-height:46px;font-size:15px}
+  .searchInput{font-size:16px;min-height:44px}
+}

@@ -9,6 +9,7 @@ import Icon from '../components/Icon.jsx'
 import { useTable, SortLabel, TableBar, Pagination, ariaSort } from '../components/TableTools.jsx'
 import list from './ListPage.module.css'
 import styles from './Admin.module.css'
+import Select from '../components/Select.jsx'
 
 const PAGE_SIZE = 25
 const FETCH_LIMIT = 500
@@ -124,7 +125,7 @@ export default function AuditLog() {
       </div>
 
       <div className={styles.toolbar} role="search" aria-label="Filter audit log">
-        <span style={{ position: 'relative', display: 'flex', flex: '1 1 200px', minWidth: 180 }}>
+        <span className={styles.auditSearch} style={{ position: 'relative', display: 'flex', flex: '1 1 180px', minWidth: 160 }}>
           <label className="visually-hidden" htmlFor="audit-q">Search activity</label>
           <input id="audit-q" type="search" className={styles.search} placeholder="Search activity…"
             style={{ flex: 1, maxWidth: 'none', paddingRight: q ? 42 : undefined }}
@@ -141,40 +142,43 @@ export default function AuditLog() {
           )}
         </span>
         <label className="visually-hidden" htmlFor="audit-action">Action</label>
-        <select id="audit-action" className={styles.search} value={action}
-          onChange={resetPage(setAction)} style={{ maxWidth: 220, flex: '0 1 auto', ...tap }}
-          disabled={isLoading}>
-          <option value="">All actions</option>
-          {actionOptions.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
-        </select>
+        <Select id="audit-action" variant="compact" className={styles.auditSelectWrap} value={action} ariaLabel="Action"
+          wrapperStyle={{ flex: '1 1 150px', maxWidth: 200, minWidth: 0 }}
+          onChange={v => { setAction(v); setPage(1) }} disabled={isLoading}
+          options={[{ value: '', label: 'All actions' },
+            ...actionOptions.map(([code, label]) => ({ value: code, label }))]} />
         <label className="visually-hidden" htmlFor="audit-user">User</label>
-        <select id="audit-user" className={styles.search} value={user}
-          onChange={resetPage(setUser)} style={{ maxWidth: 240, flex: '0 1 auto', ...tap }}
-          disabled={isLoading}>
-          <option value="">All users</option>
-          {userOptions.map(u => <option key={u} value={u}>{u}</option>)}
-        </select>
-        <label className={styles.hint} htmlFor="audit-from">From</label>
-        <input id="audit-from" type="date" className={styles.search}
-          value={from} onChange={resetPage(setFrom)} max={to || undefined}
-          aria-invalid={Boolean(dateError)}
-          aria-describedby={dateError ? 'audit-date-error' : undefined}
-          style={{ maxWidth: 170, flex: '0 1 auto', ...tap }} />
-        <label className={styles.hint} htmlFor="audit-to">To</label>
-        <input id="audit-to" type="date" className={styles.search}
-          value={to} onChange={resetPage(setTo)} min={from || undefined}
-          aria-invalid={Boolean(dateError)}
-          aria-describedby={dateError ? 'audit-date-error' : undefined}
-          style={{ maxWidth: 170, flex: '0 1 auto', ...tap }} />
-        {hasFilters && (
-          <button type="button" className={styles.secondaryBtn} style={tap} onClick={clearFilters}>
-            Clear filters
-          </button>
-        )}
+        <Select id="audit-user" variant="compact" className={styles.auditSelectWrap} value={user} ariaLabel="User"
+          wrapperStyle={{ flex: '1 1 150px', maxWidth: 200, minWidth: 0 }}
+          onChange={v => { setUser(v); setPage(1) }} disabled={isLoading}
+          options={[{ value: '', label: 'All users' },
+            ...userOptions.map(u => ({ value: u, label: u }))]} />
+        <span className={styles.dateRange}>
+          <label className={styles.hint} htmlFor="audit-from">From</label>
+          <input id="audit-from" type="date" className={styles.search}
+            value={from} onChange={resetPage(setFrom)} max={to || undefined}
+            aria-invalid={Boolean(dateError)}
+            aria-describedby={dateError ? 'audit-date-error' : undefined}
+            style={tap} />
+          <label className={styles.hint} htmlFor="audit-to">To</label>
+          <input id="audit-to" type="date" className={styles.search}
+            value={to} onChange={resetPage(setTo)} min={from || undefined}
+            aria-invalid={Boolean(dateError)}
+            aria-describedby={dateError ? 'audit-date-error' : undefined}
+            style={tap} />
+        </span>
+      </div>
+
+      <div className={list.filterRow}>
         {!isLoading && hasData && (
           <span className={styles.hint} role="status" aria-live="polite">
             {updating ? 'Updating…' : `${filtered.length} entr${filtered.length === 1 ? 'y' : 'ies'}${entries.length >= FETCH_LIMIT ? ` (latest ${FETCH_LIMIT} loaded)` : ''}`}
           </span>
+        )}
+        {hasFilters && (
+          <button type="button" className={styles.secondaryBtn} style={tap} onClick={clearFilters}>
+            Clear filters
+          </button>
         )}
         <TableBar table={table} columns={[
           { key: 'by', label: 'By', hideable: true },

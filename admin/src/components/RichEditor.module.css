@@ -76,3 +76,10 @@
 .editor[aria-invalid="true"]{box-shadow:inset 0 0 0 2px rgba(198,40,40,.35)}
 @media(max-width:768px){.toolbar{top:calc(var(--header-h,64px) + 8px)}}
 @media(max-width:640px){.editor{font-size:16px}.tool{min-height:40px;padding:8px 11px}}
+
+/* Sticky toolbar fix: flush to scrollport top, solid, full border,
+   cover strip above so content never shows through the gap. */
+.toolbar{top:0;background:#fff;border:1px solid var(--border);border-bottom:1px solid var(--border);box-shadow:0 2px 8px rgba(30,41,59,.08)}
+.toolbar::before{content:"";position:absolute;left:-1px;right:-1px;top:-44px;height:44px;background:var(--bg);z-index:-1;pointer-events:none}
+@media(max-width:768px){.toolbar{top:var(--header-h,64px)}.toolbar::before{display:none}}
+.toolbar{margin:-1px -1px 0}

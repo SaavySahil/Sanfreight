@@ -150,3 +150,18 @@ button.showBtn:active{transform:translateY(-50%)}
 .securityGrid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
 .securityGrid .card{max-width:none;width:100%}
 @media(max-width:1024px){.securityGrid{grid-template-columns:1fr}}
+
+/* Audit Log: From/To stay together on one row, compact toolbar.
+   Row 1 search + action + user + date range. Row 2 count +
+   clear + density/columns. Phone: date range full width,
+   inputs shrink, still one row. */
+.dateRange{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;flex-wrap:nowrap}
+.dateRange .search{width:150px;flex:0 0 auto}
+@media(max-width:640px){
+  .dateRange{flex:1 1 100%}
+  .dateRange .search{flex:1 1 0;width:auto;min-width:0}
+}
+@media(max-width:640px){
+  .auditSearch{flex-basis:100%!important}
+  .auditSelectWrap{flex:1 1 calc(50% - 5px)!important;max-width:none!important}
+}

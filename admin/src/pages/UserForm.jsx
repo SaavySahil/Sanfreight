@@ -8,6 +8,7 @@ import { serverError } from '../lib/helpers.js'
 import Icon from '../components/Icon.jsx'
 import styles from './Admin.module.css'
 import drawer from './UserDrawer.module.css'
+import Select from '../components/Select.jsx'
 
 const EMPTY = { name: '', email: '', password: '', role: 'editor', is_active: true }
 
@@ -164,13 +165,13 @@ export default function UserForm({ user, onClose }) {
             </div>
             <div className={styles.field}>
               <label className={styles.label} htmlFor="user-role">Role</label>
-              <select id="user-role" className={styles.input} value={form.role}
-                disabled={isSelf}
-                aria-describedby={isSelf ? 'user-self-hint' : 'user-role-hint'}
-                onChange={e => set('role', e.target.value)}>
-                <option value="editor">Editor (content and enquiries, no users or audit log)</option>
-                <option value="admin">Admin (full access, including users)</option>
-              </select>
+              <Select id="user-role" value={form.role} disabled={isSelf} ariaLabel="Role"
+                ariaDescribedBy={isSelf ? 'user-self-hint' : 'user-role-hint'}
+                onChange={v => set('role', v)}
+                options={[
+                  { value: 'editor', label: 'Editor', hint: 'Content and enquiries, no users or audit log' },
+                  { value: 'admin', label: 'Admin', hint: 'Full access, including users' },
+                ]} />
               <span className={styles.hint} id="user-role-hint">
                 Editors can manage articles, jobs, applications and enquiries. Only admins can manage users and see the audit log.
               </span>

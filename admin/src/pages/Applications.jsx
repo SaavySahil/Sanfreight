@@ -10,6 +10,7 @@ import { asArray, asRecord, digits, fmtDate, saveBlob, serverError, whatsappUrl 
 import styles from './Applications.module.css'
 import RowMenu from '../components/RowMenu.jsx'
 import { useTable, SortLabel, TableBar, Pagination, ariaSort } from '../components/TableTools.jsx'
+import Select from '../components/Select.jsx'
 
 const STATUS_META = {
   new:         { label: 'New',         color: '#1d4ed8', bg: '#eff6ff' },
@@ -625,17 +626,14 @@ export default function Applications() {
 
                 <div className={styles.detailBlock}>
                   <label className={styles.fieldLabel} htmlFor="app-status">Status</label>
-                  <select id="app-status" className={styles.statusSelect} value={selected.status || 'new'}
-                    onChange={e => statusMutation.mutate({
-                      id: selected.id, status: e.target.value,
+                  <Select id="app-status" value={selected.status || 'new'} ariaLabel="Status"
+                    onChange={v => statusMutation.mutate({
+                      id: selected.id, status: v,
                       prevStatus: selected.status || 'new', name: selected.applicant_name,
                     })}
                     disabled={statusMutation.isPending}
-                    style={{ color: STATUS_META[selected.status]?.color, borderColor: STATUS_META[selected.status]?.color }}>
-                    {Object.entries(STATUS_META).map(([val, m]) => (
-                      <option key={val} value={val}>{m.label}</option>
-                    ))}
-                  </select>
+                    style={{ color: STATUS_META[selected.status]?.color, borderColor: STATUS_META[selected.status]?.color, fontWeight: 700 }}
+                    options={Object.entries(STATUS_META).map(([val, m]) => ({ value: val, label: m.label }))} />
                 </div>
 
                 <div className={styles.detailGrid}>

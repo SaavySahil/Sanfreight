@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from './BulkBar.module.css'
+import Select from './Select.jsx'
 
 /**
  * Sticky bar shown while list rows are selected.
@@ -27,10 +28,9 @@ export default function BulkBar({ count, noun = 'item', actions = [], onClear, p
         {statusOptions && (
           <>
             <label className="sr-only" htmlFor="bulk-status">Set status</label>
-            <select id="bulk-status" className={styles.btn} value={status} disabled={pending}
-              onChange={e => setStatus(e.target.value)} style={{ minHeight: 44 }}>
-              {statusOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
+            <Select id="bulk-status" variant="compact" value={status} disabled={pending}
+              ariaLabel="Set status" placeholder={statusPlaceholder || 'Set status…'}
+              onChange={setStatus} options={statusOptions} />
             <button type="button" className={styles.btn} disabled={pending || !status}
               onClick={() => onAction && onAction('status', status)}>
               {pending ? 'Applying…' : 'Apply'}

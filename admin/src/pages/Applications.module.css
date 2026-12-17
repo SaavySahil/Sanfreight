@@ -363,3 +363,10 @@
   }
 }
 @media(min-width:1025px){.table{overflow:clip}}
+
+/* Sticky table header fix: cover strip above stuck header cells so
+   rows never show through the main top-padding gap. */
+@media(min-width:1025px){
+  .table thead th{z-index:40}
+  .table thead th::before{content:"";position:absolute;left:0;right:0;top:-44px;height:44px;background:var(--bg);z-index:-1;pointer-events:none}
+}

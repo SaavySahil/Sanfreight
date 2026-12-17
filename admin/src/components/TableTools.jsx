@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import styles from './TableTools.module.css'
+import Select from './Select.jsx'
 
 function stored(key, fallback) {
   try {
@@ -143,11 +144,9 @@ export function Pagination({ table, total, pageCount, safePage, noun = 'rows' })
       <span className={styles.pageControls}>
         <label className={styles.pageSizeLabel}>
           Rows per page
-          <select className={styles.pageSize} value={table.pageSize}
-            onChange={e => table.setPageSize(Number(e.target.value))}
-            aria-label="Rows per page">
-            {[10, 25, 50, 100].map(n => <option key={n} value={n}>{n}</option>)}
-          </select>
+          <Select variant="compact" value={table.pageSize} ariaLabel="Rows per page"
+            onChange={v => table.setPageSize(Number(v))}
+            options={[10, 25, 50, 100].map(n => ({ value: n, label: String(n) }))} />
         </label>
         <button type="button" className={styles.pageBtn} disabled={safePage <= 1}
           onClick={() => table.setPage(safePage - 1)}>Previous</button>

@@ -163,3 +163,10 @@
   .sidebarWrapper { transition: flex-basis .22s ease, width .22s ease; }
   .sidebarWrapper.collapsed { flex-basis: 78px; width: 78px; }
 }
+
+/* Sticky fix (phone): overflow-x:hidden on main created a scroll
+   box that broke position:sticky for the editor toolbar and save
+   bar. clip prevents sideways scroll without a scroll container. */
+@media (max-width: 768px) {
+  .main { overflow-x: clip; }
+}

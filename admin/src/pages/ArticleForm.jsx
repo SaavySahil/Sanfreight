@@ -12,6 +12,7 @@ import {
   plainText, serverError, slugify, toLocalInput,
 } from '../lib/helpers.js'
 import styles from './Form.module.css'
+import Select from '../components/Select.jsx'
 
 const INITIAL = {
   title: '', slug: '', summary: '', body: '', thumbnail: '',
@@ -452,12 +453,13 @@ export default function ArticleForm() {
             </div>
             <div className={styles.field}>
               <label className={styles.label} htmlFor="article-status">Status</label>
-              <select id="article-status" className={styles.input} value={form.status}
-                onChange={e => set('status', e.target.value)}>
-                <option value="draft">Draft (hidden)</option>
-                <option value="published">Published (live on website)</option>
-                <option value="scheduled">Scheduled</option>
-              </select>
+              <Select id="article-status" value={form.status} ariaLabel="Status"
+                onChange={v => set('status', v)}
+                options={[
+                  { value: 'draft', label: 'Draft', hint: 'Hidden from website' },
+                  { value: 'published', label: 'Published', hint: 'Live on website' },
+                  { value: 'scheduled', label: 'Scheduled' },
+                ]} />
             </div>
           </div>
 
@@ -507,14 +509,12 @@ export default function ArticleForm() {
               <label className={styles.label} htmlFor="article-category">
                 Category <span className={styles.optional}>(optional)</span>
               </label>
-              <select id="article-category" className={styles.input} value={form.category}
-                onChange={e => set('category', e.target.value)}>
-                <option value="">— Select category —</option>
-                {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-                {form.category && !CATEGORIES.includes(form.category) && (
-                  <option value={form.category}>{form.category}</option>
-                )}
-              </select>
+              <Select id="article-category" value={form.category} ariaLabel="Category"
+                placeholder="Select category" onChange={v => set('category', v)}
+                options={[{ value: '', label: 'No category' },
+                  ...CATEGORIES.map(c => ({ value: c, label: c })),
+                  ...(form.category && !CATEGORIES.includes(form.category)
+                    ? [{ value: form.category, label: form.category }] : [])]} />
             </div>
           </div>
 
