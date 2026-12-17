@@ -12,3 +12,7 @@
 .foot{display:flex;gap:12px;padding:16px 24px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--border);background:var(--surface)}
 .foot>*{flex:1}
 @media(max-width:640px){.drawer{width:100vw}.head,.body{padding-left:18px;padding-right:18px}.foot{padding-left:18px;padding-right:18px}}
+
+.close{width:44px;height:44px}
+.title,.sub{overflow-wrap:anywhere}
+.body fieldset{display:flex;flex-direction:column;gap:18px}

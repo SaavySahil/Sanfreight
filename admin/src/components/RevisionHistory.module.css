@@ -19,3 +19,9 @@
 }
 .restore:hover:not(:disabled) { background: var(--primary-dim); }
 .restore:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* UX fixes: 40px targets, dirty warning, retry row. */
+.toggle{min-height:40px;display:inline-flex;align-items:center;cursor:pointer}
+.restore{min-height:40px;min-width:40px;cursor:pointer}
+.warn{font-size:12.5px;line-height:1.55;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;padding:8px 10px;margin-top:8px}
+.errorRow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}

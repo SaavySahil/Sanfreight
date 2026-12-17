@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import client from '../api/client.js'
 
 const AuthContext = createContext(null)
@@ -18,6 +18,9 @@ export function decodeJwtExp(token) {
 
 export function AuthProvider({ children }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const locationRef = useRef(location)
+  locationRef.current = location
   const [token, setToken] = useState(() => localStorage.getItem('sanfreight_token'))
   const [user, setUser] = useState(() => {
     try { return JSON.parse(localStorage.getItem('sanfreight_user')) } catch { return null }
@@ -37,8 +40,12 @@ export function AuthProvider({ children }) {
     setSessionWarning(false)
     setExpiresAt(null)
     if (message) {
-      try { sessionStorage.setItem('sanfreight_session_message', message) } catch { /* ignore */ }
-      navigate('/login', { replace: true })
+      const here = locationRef.current.pathname + (locationRef.current.search || '')
+      try {
+        sessionStorage.setItem('sanfreight_session_message', message)
+        if (here && !here.startsWith('/login')) sessionStorage.setItem('sanfreight_return_to', here)
+      } catch { /* ignore */ }
+      navigate('/login', { replace: true, state: { from: here } })
     }
   }, [navigate])
 
@@ -66,7 +73,7 @@ export function AuthProvider({ children }) {
   }, [token, logout])
 
   async function login(email, password, code) {
-    const body = { email, password }
+    const body = { email: String(email || '').trim(), password }
     if (code) body.code = code
     const res = await client.post('/api/auth/login', body)
     const { token: tok, user: u } = res.data
@@ -92,7 +99,16 @@ export function AuthProvider({ children }) {
     })
   }
 
-  const dismissSessionWarning = useCallback(() => setSessionWarning(false), [])
+  // "Keep working" only closes the warning; it cannot extend the session.
+  // Warn once more in the final minute so expiry never arrives silently.
+  const dismissSessionWarning = useCallback(() => {
+    setSessionWarning(false)
+    if (!expiresAt) return
+    const rewarnIn = expiresAt - 60_000 - Date.now()
+    if (rewarnIn > 1000) {
+      timers.current.push(setTimeout(() => setSessionWarning(true), rewarnIn))
+    }
+  }, [expiresAt])
 
   return (
     <AuthContext.Provider value={{

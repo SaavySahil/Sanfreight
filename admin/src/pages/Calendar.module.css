@@ -54,3 +54,32 @@
   .weekday { padding: 8px 5px; text-align: center; }
   .dayNum { text-align: center; }
 }
+
+/* UX fixes: capped cells with +more, empty-state create buttons,
+   type text stays visible on phone, pagination. Same clean design. */
+.moreBtn {
+  background: none; border: none; padding: 4px 6px; text-align: left;
+  font-size: 11.5px; font-weight: 700; color: var(--primary); cursor: pointer;
+  border-radius: 6px; min-height: 30px;
+}
+.moreBtn:hover { background: var(--primary-dim); }
+.item { min-height: 38px; }
+.emptyActions {
+  display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px;
+}
+.emptyActions a { min-height: 42px; display: inline-flex; align-items: center; }
+.pagination {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin-top: 14px; font-size: 12.5px; color: var(--text-muted);
+}
+.pageBtns { display: inline-flex; align-items: center; gap: 10px; }
+.listLink { min-height: 36px; display: inline-flex; align-items: center; }
+@media (max-width: 768px) {
+  /* Keep the Article/Job type text on phone instead of hiding it. */
+  .itemMeta { display: block; font-size: 10px; }
+  .item { min-height: 40px; padding: 5px 6px; }
+  .itemTitle { white-space: normal; overflow-wrap: anywhere; }
+  .moreBtn { min-height: 34px; font-size: 11px; padding: 4px; }
+  .cell { min-height: 84px; }
+  .monthNav > * { min-height: 44px; }
+}

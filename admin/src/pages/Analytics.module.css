@@ -27,3 +27,18 @@
   .panels { grid-template-columns: 1fr; }
   .chartCard, .panel { padding: 16px; }
 }
+
+/* UX fixes: tap-a-day values, share percentages. Same clean design. */
+.hitArea { fill: transparent; cursor: pointer; outline: none; }
+.hitArea:hover { fill: rgba(35,35,95,.06); }
+.hitArea:focus-visible { fill: rgba(35,35,95,.10); stroke: var(--primary); stroke-width: 1.5; }
+.barPicked { fill: rgba(245,197,24,.85); }
+.pickedDot { fill: var(--primary); stroke: #fff; stroke-width: 2; }
+.pickedText { font-size: 13px; color: var(--text-muted); margin-top: 8px; min-height: 20px; }
+.rankValue { min-width: 0; white-space: nowrap; }
+.rankPct { color: var(--text-muted); font-weight: 600; font-size: 12px; }
+.rankRow { min-height: 32px; }
+@media (max-width: 640px) {
+  .rankRow { grid-template-columns: minmax(0, 1.2fr) .8fr auto; gap: 8px; min-height: 36px; }
+  .chartCard, .panel { padding: 16px; }
+}

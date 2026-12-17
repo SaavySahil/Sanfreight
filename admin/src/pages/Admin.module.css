@@ -106,3 +106,23 @@
 .card{box-shadow:0 1px 2px rgba(30,41,59,.03)}
 .contactBtn{min-height:40px;display:inline-flex;align-items:center}
 .closeBtn{min-width:40px;min-height:40px}
+
+/* Show-password, hints, wrap, tap targets, phone inputs. Same clean UI. */
+.passwordWrap{position:relative}
+.passwordWrap .input{padding-right:76px}
+.showBtn{position:absolute;right:5px;top:50%;transform:translateY(-50%);min-width:60px;min-height:44px;padding:8px 10px;background:none;border:0;border-radius:6px;color:var(--primary);font-size:13px;font-weight:600}
+.showBtn:hover{background:var(--primary-dim)}
+.hint{line-height:1.6;overflow-wrap:anywhere}
+.wrapAnywhere{overflow-wrap:anywhere;white-space:normal!important}
+.addBtn,.secondaryBtn{min-height:44px}
+.errorBox button{min-height:44px;padding:8px 18px}
+.errorBox button:disabled{opacity:.55;cursor:not-allowed}
+.checkRow{min-height:44px}
+.checkRow input{width:20px;height:20px}
+.dangerBtn{background:var(--accent);border:1px solid var(--accent);color:#fff;padding:10px 24px;border-radius:var(--radius);font-size:13px;font-weight:600;min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.dangerBtn:disabled{opacity:.55;cursor:not-allowed}
+.cancel:disabled{opacity:.55;cursor:not-allowed}
+.skeletonBox{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.emptyAction{margin-top:16px}
+details>summary{min-height:44px;display:flex;align-items:center}
+@media(max-width:640px){.input,.search{font-size:16px}}

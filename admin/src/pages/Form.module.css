@@ -228,3 +228,40 @@
 .save,.cancel{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
 .viewBtn,.previewToggle{min-height:38px;display:inline-flex;align-items:center}
 @media(max-width:640px){.form{padding:20px 16px}.formActions{margin:4px -16px -20px;padding:14px 16px calc(14px + env(safe-area-inset-bottom))}}
+
+/* UX fixes: same clean UI, clearer states and bigger tap targets. */
+.fieldset{border:none;margin:0;padding:0;display:flex;flex-direction:column;gap:20px;min-width:0}
+.fieldset:disabled{opacity:.75}
+.backLink{background:none;border:none;padding:0;margin-bottom:12px;min-height:40px;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:var(--primary);cursor:pointer}
+.backLink:hover{text-decoration:underline}
+.subtitle{font-size:13px;color:var(--text-muted);margin-top:4px;line-height:1.5}
+.optional{font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-muted)}
+.warnHint{font-size:12px;line-height:1.55;color:#92400E;background:#FFFBEB;border:1px solid #FDE68A;border-radius:6px;padding:8px 10px}
+.presetRow{display:flex;gap:8px;flex-wrap:wrap}
+.presetRow .previewToggle{min-height:40px}
+.previewToggle{min-height:40px}
+.previewToggle:disabled{opacity:.5;cursor:not-allowed}
+.previewSummary{font-size:15px;line-height:1.6;color:var(--text-muted);margin-bottom:16px}
+.noticeBtn{min-height:40px}
+.imagePreview{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.imagePreview img{max-width:220px;width:100%;border-radius:6px;display:block;border:1px solid var(--border)}
+.removeBtn{background:var(--surface);border:1px solid var(--border);color:var(--accent,#C62828);padding:8px 14px;min-height:40px;border-radius:var(--radius);font-size:13px;font-weight:600;cursor:pointer}
+.removeBtn:hover{border-color:var(--accent,#C62828)}
+.brokenPreview{display:flex;flex-direction:column;align-items:flex-start;gap:8px;font-size:13px;color:var(--text-muted);background:var(--bg);border:1px dashed var(--border);border-radius:var(--radius);padding:14px}
+.seoDetails{border-top:1px solid var(--border);padding-top:16px}
+.seoSummary{font-size:13px;font-weight:700;color:var(--primary);cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px}
+.seoBody{display:flex;flex-direction:column;gap:20px;padding-top:8px}
+.skeleton{height:44px;border-radius:var(--radius);background:linear-gradient(90deg,var(--surface2,#EEF1F6) 25%,#F8FAFC 50%,var(--surface2,#EEF1F6) 75%);background-size:200% 100%;animation:sfSkeleton 1.2s ease-in-out infinite}
+@keyframes sfSkeleton{from{background-position:200% 0}to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.skeleton{animation:none}}
+.modalOverlay{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:1000}
+.modal{background:var(--surface,#fff);border-radius:var(--radius);padding:24px;max-width:440px;width:100%;box-shadow:0 12px 32px rgba(15,23,42,.18)}
+.modalTitle{font-size:16px;font-weight:700;color:var(--primary);margin-bottom:8px}
+.modalActions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.modalActions>*{min-height:44px;flex:1}
+.cancel:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:640px){
+  /* 16px stops phones zooming in when a field is tapped. */
+  .input,.textarea,select.input{font-size:16px}
+  .modalActions{flex-direction:column-reverse}
+}

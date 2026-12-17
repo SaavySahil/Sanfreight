@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client, { API_BASE } from '../api/client.js'
 import { useToast } from '../context/ToastContext.jsx'
 import RichEditor from '../components/RichEditor.jsx'
-import ConfirmModal from '../components/ConfirmModal.jsx'
 import RevisionHistory from '../components/RevisionHistory.jsx'
 import FocalPicker from '../components/FocalPicker.jsx'
 import { useFormDraft } from '../hooks/useFormDraft.js'
@@ -18,8 +17,7 @@ const INITIAL = {
   title: '', slug: '', summary: '', body: '', thumbnail: '',
   category: '', author: 'Sanfreight Team', status: 'draft',
   published_at: '', scheduled_at: '',
-  meta_title: '', meta_description: '', og_image: '', image_alt: '',
-  focal_x: 50, focal_y: 50,
+  meta_title: '', meta_description: '', og_image: '', image_alt: '', focal_x: 50, focal_y: 50,
 }
 
 const CATEGORIES = [
@@ -30,6 +28,7 @@ const CATEGORIES = [
 ]
 
 const MAIN_SITE_ORIGIN = 'https://sanfreightnew.vercel.app'
+const FIELD_ORDER = ['title', 'body', 'scheduled_at']
 
 function resolvePreviewUrl(path) {
   if (!path) return null
@@ -46,9 +45,38 @@ function fromRecord(a) {
     author: a.author || 'Sanfreight Team', status: articleStatus(a),
     published_at: toLocalInput(a.published_at), scheduled_at: toLocalInput(a.scheduled_at),
     meta_title: a.meta_title || '', meta_description: a.meta_description || '',
-    og_image: a.og_image || '', image_alt: a.image_alt || '',
-    focal_x: a.focal_x ?? 50, focal_y: a.focal_y ?? 50,
+    og_image: a.og_image || '', image_alt: a.image_alt || '', focal_x: a.focal_x ?? 50, focal_y: a.focal_y ?? 50,
   }
+}
+
+// While typing, keep one trailing hyphen so "port-" can become "port-news".
+// slugify() would eat it and make hyphenated slugs painful to type.
+function slugWhileTyping(text) {
+  return (text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').replace(/-{2,}/g, '-')
+}
+
+function firstParagraph(html) {
+  const match = String(html || '').match(/<p[^>]*>([\s\S]*?)<\/p>/i)
+  const text = plainText(match ? match[1] : String(html || '').split(/\n{2,}/)[0]).replace(/\s+/g, ' ')
+  if (text.length <= 240) return text
+  return `${text.slice(0, 240).replace(/\s+\S*$/, '')}…`
+}
+
+function istLabel(localValue) {
+  if (!localValue) return ''
+  const d = new Date(localValue)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short',
+    hour: 'numeric', minute: '2-digit',
+  })
+}
+
+function presetLocal(daysFromNow, hour) {
+  const d = new Date()
+  d.setDate(d.getDate() + daysFromNow)
+  d.setHours(hour, 0, 0, 0)
+  return toLocalInput(d.toISOString())
 }
 
 export default function ArticleForm() {
@@ -61,9 +89,12 @@ export default function ArticleForm() {
   const [baseline, setBaseline] = useState(INITIAL)
   const [loaded, setLoaded] = useState(!isEdit)
   const [errors, setErrors] = useState({})
-  const [uploading, setUploading] = useState(false)
-  const [leaveOpen, setLeaveOpen] = useState(false)
+  const [uploadingField, setUploadingField] = useState(null)
+  const [uploadStatus, setUploadStatus] = useState({})
+  const [brokenPreview, setBrokenPreview] = useState({})
   const [showPreview, setShowPreview] = useState(false)
+  const [seoOpen, setSeoOpen] = useState(false)
+  const [leaveOpen, setLeaveOpen] = useState(false)
   const slugTouched = useRef(isEdit)
   const initRef = useRef(false)
 
@@ -82,10 +113,15 @@ export default function ArticleForm() {
       setForm(f)
       setBaseline(f)
       setLoaded(true)
+      if (f.meta_title || f.meta_description || f.og_image || f.image_alt) setSeoOpen(true)
     }
   }, [existing])
 
   const draft = useFormDraft(`sanfreight-draft-article-${id || 'new'}`, form, baseline, loaded)
+  const busy = uploadingField !== null
+  const slugChanged = isEdit && baseline.slug && form.slug !== baseline.slug
+  const wasPublished = baseline.status === 'published'
+  const canViewLive = isEdit && wasPublished && form.status === 'published' && !slugChanged
 
   function set(key, val) {
     setForm(prev => {
@@ -94,6 +130,23 @@ export default function ArticleForm() {
       return next
     })
     setErrors(p => ({ ...p, [key]: '' }))
+    if (key === 'thumbnail' || key === 'og_image') {
+      setBrokenPreview(p => ({ ...p, [key]: false }))
+    }
+    if (key === 'status' && val === 'scheduled') {
+      // Move focus to the field that just appeared.
+      setTimeout(() => document.getElementById('article-scheduled-at')?.focus(), 0)
+    }
+  }
+
+  function focusFirstError(e) {
+    const first = FIELD_ORDER.find(k => e[k])
+    if (!first) return
+    const el = document.getElementById(`article-${first}`)
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      el.focus({ preventScroll: true })
+    }
   }
 
   function validate() {
@@ -105,46 +158,84 @@ export default function ArticleForm() {
       e.scheduled_at = 'Scheduled time must be in the future'
     }
     setErrors(e)
+    if (Object.keys(e).length) focusFirstError(e)
     return Object.keys(e).length === 0
   }
 
   async function handleImageUpload(field, e) {
     const file = e.target.files[0]
     if (!file) return
-    setUploading(true)
+    setUploadingField(field)
+    setUploadStatus(p => ({ ...p, [field]: `Uploading ${file.name}…` }))
     try {
       const fd = new FormData()
       fd.append('image', file)
       const res = await client.post('/api/admin/upload', fd)
       set(field, res.data.url || res.data.path || '')
-    } catch (err) { addToast(serverError(err, 'Upload failed'), 'error') }
-    finally { setUploading(false); e.target.value = '' }
+      setUploadStatus(p => ({ ...p, [field]: 'Image uploaded. Save to keep it.' }))
+    } catch (err) {
+      setUploadStatus(p => ({ ...p, [field]: 'Upload failed. Please try again.' }))
+      addToast(serverError(err, 'Upload failed'), 'error')
+    } finally { setUploadingField(null); e.target.value = '' }
   }
 
   const saveMutation = useMutation({
     mutationFn: () => {
       const payload = {
         ...form,
-        slug: form.slug.trim() || slugify(form.title),
+        slug: slugify(form.slug) || slugify(form.title),
         is_published: form.status === 'published',
         published_at: form.published_at ? fromLocalInput(form.published_at) : undefined,
         scheduled_at: form.status === 'scheduled' ? fromLocalInput(form.scheduled_at) : null,
-        focal_x: Math.min(100, Math.max(0, Math.round(Number(form.focal_x) || 0))),
-        focal_y: Math.min(100, Math.max(0, Math.round(Number(form.focal_y) || 0))),
       }
       return isEdit
         ? client.put(`/api/admin/articles/${id}`, payload)
         : client.post('/api/admin/articles', payload)
     },
-    onSuccess: () => {
+    onSuccess: (res, stay) => {
+      const saved = { ...form, slug: slugify(form.slug) || slugify(form.title) }
+      slugTouched.current = true
+      setForm(saved)
+      setBaseline(saved)
       draft.markSaved()
       qc.invalidateQueries({ queryKey: ['admin-articles'] })
       qc.invalidateQueries({ queryKey: ['admin-article', id] })
       qc.invalidateQueries({ queryKey: ['dashboard-stats'] })
       addToast(isEdit ? 'Article saved' : 'Article created', 'success')
-      navigate('/articles')
+      setLeaveOpen(false)
+      if (!stay) { navigate('/articles'); return }
+      if (!isEdit) {
+        const record = asRecord(res?.data, 'article')
+        if (record?.id) navigate(`/articles/${record.id}/edit`, { replace: true })
+      }
     },
     onError: err => addToast(serverError(err, 'Save failed'), 'error'),
+  })
+
+  const saving = saveMutation.isPending
+  const formDisabled = saving || busy
+
+  function requestSave(stay) {
+    if (formDisabled) return
+    if (!validate()) { setLeaveOpen(false); return }
+    saveMutation.mutate(stay)
+  }
+
+  function handleSubmit(e) {
+    e.preventDefault()
+    requestSave(false)
+  }
+
+  // Ctrl/Cmd+S saves and stays on this screen.
+  useEffect(() => {
+    function onKey(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        requestSave(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   })
 
   function handleCancel() {
@@ -162,215 +253,374 @@ export default function ArticleForm() {
     }
   }
 
-  if (isEdit && isLoading) return <div className={styles.shell}><h1 className={styles.heading}>Edit Article</h1><p className={styles.hint}>Loading article…</p></div>
-  if (isEdit && error) {
+  const saveLabel = saving
+    ? 'Saving…'
+    : form.status === 'published'
+      ? (isEdit && wasPublished ? 'Save and Keep Published' : 'Publish Article')
+      : form.status === 'scheduled'
+        ? 'Schedule Article'
+        : (isEdit ? 'Save Draft' : 'Create Draft')
+
+  const head = (
+    <>
+      <button type="button" className={styles.backLink} onClick={handleCancel}>← Back to Articles</button>
+      <div className={styles.headRow}>
+        <div>
+          <h1 className={styles.heading}>{isEdit ? 'Edit Article' : 'New Article'}</h1>
+          <p className={styles.subtitle}>
+            {isEdit
+              ? `${form.title || 'Untitled article'} · ${form.status}`
+              : 'Write the title and body first. Everything else is optional.'}
+          </p>
+        </div>
+        {canViewLive && (
+          <a className={styles.viewBtn} href={articleUrl(existing)} target="_blank" rel="noreferrer">
+            View on Website ↗
+          </a>
+        )}
+      </div>
+    </>
+  )
+
+  if (isEdit && isLoading) {
+    return (
+      <div className={styles.shell} aria-busy="true">
+        {head}
+        <div className={styles.form} aria-label="Loading article">
+          <div className={styles.skeleton} style={{ width: '55%' }} />
+          <div className={styles.skeleton} />
+          <div className={styles.skeleton} style={{ height: 180 }} />
+          <div className={styles.skeleton} style={{ width: '70%' }} />
+        </div>
+      </div>
+    )
+  }
+  const notFound = isEdit && !isLoading && (error?.response?.status === 404 || (existing && !existing.id && !existing.title))
+  if (isEdit && (error || notFound)) {
     return (
       <div className={styles.shell}>
-        <h1 className={styles.heading}>Edit Article</h1>
-        <div className={styles.errorBox}>{serverError(error, 'Could not load this article.')}</div>
-        <div className={styles.btnRow}>
-          <button className={styles.save} onClick={() => refetch()}>Retry</button>
-          <button className={styles.cancel} onClick={() => navigate('/articles')}>Back to Articles</button>
+        {head}
+        <div className={styles.errorBox} role="alert">
+          {notFound
+            ? 'This article was not found. It may have been deleted.'
+            : serverError(error, 'Could not load this article.')}
         </div>
+        <div className={styles.btnRow}>
+          {!notFound && <button type="button" className={styles.save} onClick={() => refetch()}>Retry</button>}
+          <button type="button" className={styles.cancel} onClick={() => navigate('/articles')}>Back to Articles</button>
+        </div>
+      </div>
+    )
+  }
+
+  const summarySuggestion = firstParagraph(form.body)
+
+  function imageField(field, label, hint, previewAlt) {
+    const src = resolvePreviewUrl(form[field])
+    return (
+      <div className={styles.field}>
+        <label className={styles.label} htmlFor={`article-${field}-file`}>{label} <span className={styles.optional}>(optional)</span></label>
+        <input id={`article-${field}-file`} type="file" accept="image/*"
+          onChange={e => handleImageUpload(field, e)} className={styles.input}
+          aria-describedby={`article-${field}-hint`} />
+        <span className={styles.hint} id={`article-${field}-hint`}>{hint}</span>
+        <span className={styles.hint} role="status" aria-live="polite">
+          {uploadingField === field ? uploadStatus[field] : (uploadStatus[field] || '')}
+        </span>
+        {form[field] && (
+          brokenPreview[field] ? (
+            <div className={styles.brokenPreview} role="status">
+              Preview could not load. The saved image link may be broken.
+              <button type="button" className={styles.removeBtn} onClick={() => set(field, '')}>Remove image</button>
+            </div>
+          ) : (
+            <div className={styles.imagePreview}>
+              <img src={src} alt={previewAlt} onError={() => setBrokenPreview(p => ({ ...p, [field]: true }))} />
+              <button type="button" className={styles.removeBtn} onClick={() => set(field, '')}>Remove image</button>
+            </div>
+          )
+        )}
       </div>
     )
   }
 
   return (
     <div className={styles.shell}>
-      <div className={styles.headRow}>
-        <h1 className={styles.heading}>{isEdit ? 'Edit Article' : 'New Article'}</h1>
-        {isEdit && (
-          <a className={styles.viewBtn} href={articleUrl({ ...existing, slug: form.slug })} target="_blank" rel="noreferrer">
-            View on Website ↗
-          </a>
-        )}
-      </div>
+      {head}
 
       {draft.pendingDraft && (
-        <div className={styles.notice}>
-          <span>Unsaved draft from {fmtDateTime(draft.pendingDraft.savedAt)} found in this browser.</span>
-          <button type="button" onClick={() => { setForm({ ...INITIAL, ...draft.pendingDraft.form }); draft.setPendingDraft(null) }}>
+        <div className={styles.notice} role="status">
+          <span>
+            Unsaved draft of “{draft.pendingDraft.form?.title || 'Untitled article'}” from{' '}
+            {fmtDateTime(draft.pendingDraft.savedAt)} found in this browser.
+          </span>
+          <button type="button" className={styles.noticeBtn} onClick={() => {
+            if (draft.dirty && !window.confirm('Restoring this draft will replace what is on screen now. Continue?')) return
+            setForm({ ...INITIAL, ...draft.pendingDraft.form })
+            draft.setPendingDraft(null)
+          }}>
             Restore Draft
           </button>
-          <button type="button" onClick={draft.discardDraft}>Discard</button>
+          <button type="button" className={styles.noticeBtn} onClick={() => {
+            if (window.confirm('Discard this saved draft? This cannot be undone.')) draft.discardDraft()
+          }}>
+            Discard
+          </button>
         </div>
       )}
 
-      <div className={styles.form}>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="article-title">Title *</label>
-          <input id="article-title" className={`${styles.input} ${errors.title ? styles.inputError : ''}`} value={form.title}
-            onChange={e => set('title', e.target.value)} placeholder="Article title" />
-          {errors.title && <span className={styles.fieldError}>{errors.title}</span>}
-        </div>
-
-        <div className={styles.row2}>
+      <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        <fieldset className={styles.fieldset} disabled={formDisabled}>
           <div className={styles.field}>
-            <label className={styles.label} htmlFor="article-slug">Slug (URL)</label>
-            <input id="article-slug" className={styles.input} value={form.slug}
-              onChange={e => { slugTouched.current = true; set('slug', slugify(e.target.value)) }}
-              placeholder="article-url-slug" />
-            <span className={styles.hint}>/news/{form.slug || '…'}</span>
+            <label className={styles.label} htmlFor="article-title">Title *</label>
+            <input id="article-title" autoFocus={!isEdit}
+              className={`${styles.input} ${errors.title ? styles.inputError : ''}`} value={form.title}
+              aria-required="true" aria-invalid={Boolean(errors.title)}
+              aria-describedby={errors.title ? 'article-title-error' : undefined}
+              onChange={e => set('title', e.target.value)} placeholder="Article title" />
+            {errors.title && <span className={styles.fieldError} id="article-title-error" role="alert">{errors.title}</span>}
           </div>
+
           <div className={styles.field}>
-            <label className={styles.label} htmlFor="article-status">Status</label>
-            <select id="article-status" className={styles.input} value={form.status} onChange={e => set('status', e.target.value)}>
-              <option value="draft">Draft</option>
-              <option value="published">Published</option>
-              <option value="scheduled">Scheduled</option>
-            </select>
-          </div>
-        </div>
-
-        <div className={styles.row2}>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="article-published-at">Publish Date</label>
-            <input id="article-published-at" type="datetime-local" className={styles.input} value={form.published_at}
-              onChange={e => set('published_at', e.target.value)} />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="article-scheduled-at">Schedule Publish {form.status === 'scheduled' ? '*' : ''}</label>
-            <input id="article-scheduled-at" type="datetime-local" className={`${styles.input} ${errors.scheduled_at ? styles.inputError : ''}`}
-              value={form.scheduled_at} onChange={e => set('scheduled_at', e.target.value)} />
-            {errors.scheduled_at && <span className={styles.fieldError}>{errors.scheduled_at}</span>}
-          </div>
-        </div>
-
-        <div className={styles.row2}>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="article-category">Category</label>
-            <select id="article-category" className={styles.input} value={form.category} onChange={e => set('category', e.target.value)}>
-              <option value="">— Select category —</option>
-              {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
-              {form.category && !CATEGORIES.includes(form.category) && (
-                <option value={form.category}>{form.category}</option>
-              )}
-            </select>
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="article-author">Author</label>
-            <input id="article-author" className={styles.input} value={form.author} onChange={e => set('author', e.target.value)} placeholder="Author name" />
-          </div>
-        </div>
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="article-summary">Summary</label>
-          <textarea id="article-summary" className={styles.textarea} rows={3} value={form.summary}
-            onChange={e => set('summary', e.target.value)}
-            placeholder="Short description shown on the articles listing page" />
-        </div>
-
-        <div className={styles.field}>
-          <div className={styles.labelRow}>
-            <label className={styles.label} htmlFor="article-body">Body *</label>
-            <button type="button" className={`${styles.previewToggle} ${showPreview ? styles.previewToggleActive : ''}`}
-              onClick={() => setShowPreview(s => !s)} aria-expanded={showPreview}>
-              {showPreview ? 'Hide Preview' : 'Preview'}
-            </button>
-          </div>
-          <RichEditor value={form.body} onChange={html => set('body', html)}
-            placeholder="Write the article…" ariaLabel="Article body" id="article-body" minHeight={260} />
-          {errors.body && <span className={styles.fieldError}>{errors.body}</span>}
-        </div>
-
-        {showPreview && (
-          <div className={styles.preview} aria-label="Article preview">
-            <h1>{form.title || 'Untitled article'}</h1>
-            <p className={styles.previewMeta}>
-              {[form.author, form.category, form.published_at ? fmtDateTime(fromLocalInput(form.published_at)) : '']
-                .filter(Boolean).join(' · ')}
-            </p>
-            {form.thumbnail && (
-              <img className={styles.previewImg} src={resolvePreviewUrl(form.thumbnail)} alt={form.image_alt || ''}
-                style={{ objectPosition: `${form.focal_x ?? 50}% ${form.focal_y ?? 50}%` }} />
-            )}
-            {/* Admin-authored content, rendered as the website renders it. */}
-            <div className={styles.previewBody} dangerouslySetInnerHTML={{ __html: form.body || '<p>Nothing written yet.</p>' }} />
-          </div>
-        )}
-
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="article-thumbnail-file">Thumbnail</label>
-          <input id="article-thumbnail-file" type="file" accept="image/*" onChange={e => handleImageUpload('thumbnail', e)} className={styles.input} />
-          {uploading && <p className={styles.hint} role="status">Uploading…</p>}
-          {form.thumbnail && (
-            <div>
-              <FocalPicker
-                src={resolvePreviewUrl(form.thumbnail)}
-                alt={form.image_alt || 'Thumbnail preview'}
-                focalX={form.focal_x ?? 50}
-                focalY={form.focal_y ?? 50}
-                label="Thumbnail focal point"
-                onChange={(x, y) => setForm(prev => ({ ...prev, focal_x: x, focal_y: y }))}
-              />
-              <button type="button" onClick={() => set('thumbnail', '')} className={styles.cancel}
-                style={{ marginTop: 10, padding: '4px 10px', fontSize: 13 }}>
-                Remove thumbnail
+            <div className={styles.labelRow}>
+              <label className={styles.label} htmlFor="article-body"
+                onClick={() => document.getElementById('article-body')?.focus()}>
+                Body *
+              </label>
+              <button type="button" className={`${styles.previewToggle} ${showPreview ? styles.previewToggleActive : ''}`}
+                aria-expanded={showPreview} aria-controls="article-preview"
+                onClick={() => setShowPreview(s => !s)}>
+                {showPreview ? 'Hide Preview' : 'Preview'}
               </button>
             </div>
+            <RichEditor id="article-body" value={form.body} onChange={html => set('body', html)}
+              placeholder="Write the article…" ariaLabel="Article body" minHeight={260}
+              disabled={formDisabled} ariaInvalid={Boolean(errors.body)}
+              ariaDescribedBy={errors.body ? 'article-body-error' : undefined} />
+            {errors.body && <span className={styles.fieldError} id="article-body-error" role="alert">{errors.body}</span>}
+          </div>
+
+          {showPreview && (
+            <div className={styles.preview} id="article-preview" aria-label="Article preview">
+              <h1>{form.title || 'Untitled article'}</h1>
+              <p className={styles.previewMeta}>
+                {[form.author, form.category,
+                  form.published_at ? fmtDateTime(fromLocalInput(form.published_at)) : '',
+                  form.status].filter(Boolean).join(' · ')}
+              </p>
+              {form.summary && <p className={styles.previewSummary}>{form.summary}</p>}
+              {form.thumbnail && !brokenPreview.thumbnail && (
+                <img className={styles.previewImg} src={resolvePreviewUrl(form.thumbnail)} alt={form.image_alt || ''}
+                  onError={() => setBrokenPreview(p => ({ ...p, thumbnail: true }))} />
+              )}
+              {/* Admin-authored content, rendered as the website renders it. */}
+              <div className={styles.previewBody} dangerouslySetInnerHTML={{ __html: form.body || '<p>Nothing written yet.</p>' }} />
+            </div>
           )}
-        </div>
 
-        <h2 className={styles.sectionTitle}>SEO</h2>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="article-meta-title">Meta Title</label>
-          <input id="article-meta-title" className={styles.input} value={form.meta_title} maxLength={90}
-            onChange={e => set('meta_title', e.target.value)} placeholder={form.title || 'Shown in Google results'} />
-          <span className={`${styles.charCount} ${form.meta_title.length > 60 ? styles.charCountOver : ''}`}>
-            {form.meta_title.length}/60
-          </span>
-        </div>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="article-meta-description">Meta Description</label>
-          <textarea id="article-meta-description" className={styles.textarea} rows={2} value={form.meta_description} maxLength={200}
-            onChange={e => set('meta_description', e.target.value)} placeholder={form.summary || 'Shown under the title in Google results'} />
-          <span className={`${styles.charCount} ${form.meta_description.length > 160 ? styles.charCountOver : ''}`}>
-            {form.meta_description.length}/160
-          </span>
-        </div>
-        <div className={styles.row2}>
           <div className={styles.field}>
-            <label className={styles.label} htmlFor="article-og-image">Social Share Image (OG Image)</label>
-            <input id="article-og-image" className={styles.input} value={form.og_image}
-              onChange={e => set('og_image', e.target.value)} placeholder="Image URL, or upload below" />
-            <input type="file" accept="image/*" aria-label="Upload social share image"
-              onChange={e => handleImageUpload('og_image', e)} className={styles.input} />
-            {form.og_image && (
-              <img src={resolvePreviewUrl(form.og_image)} alt="Social share preview"
-                style={{ maxWidth: 180, width: '100%', aspectRatio: '16 / 9', objectFit: 'cover',
-                  objectPosition: `${form.focal_x ?? 50}% ${form.focal_y ?? 50}%`,
-                  borderRadius: 6, display: 'block' }} />
-            )}
+            <div className={styles.labelRow}>
+              <label className={styles.label} htmlFor="article-summary">
+                Summary <span className={styles.optional}>(optional)</span>
+              </label>
+              <button type="button" className={styles.previewToggle} disabled={!summarySuggestion}
+                onClick={() => set('summary', summarySuggestion)}>
+                Use first paragraph
+              </button>
+            </div>
+            <textarea id="article-summary" className={styles.textarea} rows={3} value={form.summary}
+              onChange={e => set('summary', e.target.value)}
+              placeholder="Short description shown on the articles listing page" />
           </div>
-          <div className={styles.field}>
-            <label className={styles.label} htmlFor="article-image-alt">Image Alt Text</label>
-            <input id="article-image-alt" className={styles.input} value={form.image_alt}
-              onChange={e => set('image_alt', e.target.value)} placeholder="Describe the thumbnail image" />
-          </div>
-        </div>
 
-        {isEdit && <RevisionHistory kind="articles" id={id} onRestored={handleRestored} />}
+          <div className={styles.row2}>
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor="article-slug">
+                Slug (URL) <span className={styles.optional}>(optional, made from the title)</span>
+              </label>
+              <input id="article-slug" className={styles.input} value={form.slug}
+                onChange={e => { slugTouched.current = true; set('slug', slugWhileTyping(e.target.value)) }}
+                onBlur={() => set('slug', slugify(form.slug))}
+                placeholder="article-url-slug" />
+              <span className={styles.hint}>/news/{slugify(form.slug) || '…'}</span>
+              {slugChanged && wasPublished && (
+                <span className={styles.warnHint} role="status">
+                  This article is published. Changing the slug changes its web address,
+                  so old links to /news/{baseline.slug} will stop working.
+                </span>
+              )}
+            </div>
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor="article-status">Status</label>
+              <select id="article-status" className={styles.input} value={form.status}
+                onChange={e => set('status', e.target.value)}>
+                <option value="draft">Draft (hidden)</option>
+                <option value="published">Published (live on website)</option>
+                <option value="scheduled">Scheduled</option>
+              </select>
+            </div>
+          </div>
+
+          {form.status === 'scheduled' && (
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor="article-scheduled-at">Schedule Publish *</label>
+              <input id="article-scheduled-at" type="datetime-local"
+                className={`${styles.input} ${errors.scheduled_at ? styles.inputError : ''}`}
+                aria-required="true" aria-invalid={Boolean(errors.scheduled_at)}
+                aria-describedby={errors.scheduled_at ? 'article-scheduled-at-error' : 'article-scheduled-at-hint'}
+                value={form.scheduled_at} onChange={e => set('scheduled_at', e.target.value)} />
+              <span className={styles.hint} id="article-scheduled-at-hint">
+                India time (IST){form.scheduled_at ? `: publishes ${istLabel(form.scheduled_at)} IST` : ''}.
+                The picker shows your device time.
+              </span>
+              <div className={styles.presetRow}>
+                {[
+                  ['Tomorrow 9 AM', presetLocal(1, 9)],
+                  ['Tomorrow 6 PM', presetLocal(1, 18)],
+                  ['In 3 days 9 AM', presetLocal(3, 9)],
+                ].map(([label, value]) => (
+                  <button key={label} type="button" className={styles.previewToggle}
+                    onClick={() => {
+                      set('scheduled_at', value)
+                      document.getElementById('article-scheduled-at')?.focus()
+                    }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {errors.scheduled_at && (
+                <span className={styles.fieldError} id="article-scheduled-at-error" role="alert">{errors.scheduled_at}</span>
+              )}
+            </div>
+          )}
+
+          <div className={styles.row2}>
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor="article-published-at">
+                Publish Date <span className={styles.optional}>(optional)</span>
+              </label>
+              <input id="article-published-at" type="datetime-local" className={styles.input} value={form.published_at}
+                onChange={e => set('published_at', e.target.value)} />
+              <span className={styles.hint}>Date shown on the article. Leave blank for today.</span>
+            </div>
+            <div className={styles.field}>
+              <label className={styles.label} htmlFor="article-category">
+                Category <span className={styles.optional}>(optional)</span>
+              </label>
+              <select id="article-category" className={styles.input} value={form.category}
+                onChange={e => set('category', e.target.value)}>
+                <option value="">— Select category —</option>
+                {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                {form.category && !CATEGORIES.includes(form.category) && (
+                  <option value={form.category}>{form.category}</option>
+                )}
+              </select>
+            </div>
+          </div>
+
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="article-author">
+              Author <span className={styles.optional}>(optional)</span>
+            </label>
+            <input id="article-author" className={styles.input} value={form.author}
+              onChange={e => set('author', e.target.value)} placeholder="Author name" />
+          </div>
+
+          {imageField('thumbnail', 'Thumbnail', 'Upload an image for the article card and header.', form.image_alt || 'Thumbnail preview')}
+          {form.thumbnail && (
+            <details>
+              <summary style={{ cursor: 'pointer', fontSize: 14, fontWeight: 600 }}>Adjust crop (focal point)</summary>
+              <FocalPicker src={resolvePreviewUrl(form.thumbnail)} alt={form.image_alt || 'Thumbnail preview'}
+                focalX={form.focal_x ?? 50} focalY={form.focal_y ?? 50} label="Thumbnail focal point"
+                onChange={(x, y) => setForm(prev => ({ ...prev, focal_x: x, focal_y: y }))} />
+              <button type="button" className={styles.cancel} onClick={() => setForm(prev => ({ ...prev, focal_x: 50, focal_y: 50 }))}>Reset to centre</button>
+            </details>
+          )}
+
+          <details className={styles.seoDetails} open={seoOpen}
+            onToggle={e => setSeoOpen(e.currentTarget.open)}>
+            <summary className={styles.seoSummary}>SEO <span className={styles.optional}>(optional)</span></summary>
+            <div className={styles.seoBody}>
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="article-meta-title">
+                  Meta Title <span className={styles.optional}>(optional)</span>
+                </label>
+                <input id="article-meta-title" className={styles.input} value={form.meta_title} maxLength={90}
+                  onChange={e => set('meta_title', e.target.value)} placeholder={form.title || 'Shown in Google results'} />
+                <span className={`${styles.charCount} ${form.meta_title.length > 60 ? styles.charCountOver : ''}`}>
+                  {form.meta_title.length}/90 characters · aim for 60 or less
+                </span>
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="article-meta-description">
+                  Meta Description <span className={styles.optional}>(optional)</span>
+                </label>
+                <textarea id="article-meta-description" className={styles.textarea} rows={2}
+                  value={form.meta_description} maxLength={200}
+                  onChange={e => set('meta_description', e.target.value)}
+                  placeholder={form.summary || 'Shown under the title in Google results'} />
+                <span className={`${styles.charCount} ${form.meta_description.length > 160 ? styles.charCountOver : ''}`}>
+                  {form.meta_description.length}/200 characters · aim for 160 or less
+                </span>
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="article-og-image">
+                  Social Share Image URL <span className={styles.optional}>(optional)</span>
+                </label>
+                <input id="article-og-image" className={styles.input} value={form.og_image}
+                  onChange={e => set('og_image', e.target.value)} placeholder="Paste an image URL, or upload below" />
+              </div>
+              {imageField('og_image', 'Social Share Image (OG Image)', 'Upload an image shown when this article is shared.', 'Social share preview')}
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor="article-image-alt">
+                  Image Alt Text <span className={styles.optional}>(optional)</span>
+                </label>
+                <input id="article-image-alt" className={styles.input} value={form.image_alt}
+                  onChange={e => set('image_alt', e.target.value)} placeholder="Describe the thumbnail image" />
+              </div>
+            </div>
+          </details>
+
+          {isEdit && (
+            <RevisionHistory kind="articles" id={id} dirty={draft.dirty} onRestored={handleRestored} />
+          )}
+        </fieldset>
 
         <div className={styles.formActions}>
-          <button className={styles.cancel} onClick={handleCancel}>Cancel</button>
-          <button className={styles.save} onClick={() => validate() && saveMutation.mutate()} disabled={saveMutation.isPending}>
-            {saveMutation.isPending ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Article'}
+          <button type="button" className={styles.cancel} onClick={handleCancel} disabled={formDisabled}>
+            Cancel
+          </button>
+          <button type="button" className={styles.cancel} onClick={() => requestSave(true)} disabled={formDisabled}>
+            {saving ? 'Saving…' : busy ? 'Uploading…' : 'Save and Stay'}
+          </button>
+          <button type="submit" className={styles.save} disabled={formDisabled}>
+            {busy && !saving ? 'Uploading…' : saveLabel}
           </button>
         </div>
         {draft.autosavedAt && draft.dirty && (
           <p className={styles.autosaveNote}>Draft autosaved in this browser at {draft.autosavedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}</p>
         )}
-      </div>
+      </form>
+
       {leaveOpen && (
-        <ConfirmModal
-          title="Leave without saving?"
-          message="You have unsaved changes. Your draft stays saved in this browser, so you can come back to it."
-          confirmLabel="Leave"
-          tone="primary"
-          onConfirm={() => navigate('/articles')}
-          onCancel={() => setLeaveOpen(false)}
-        />
+        <div className={styles.modalOverlay} role="dialog" aria-modal="true" aria-labelledby="article-leave-title"
+          onKeyDown={e => { if (e.key === 'Escape') setLeaveOpen(false) }}>
+          <div className={styles.modal}>
+            <p className={styles.modalTitle} id="article-leave-title">You have unsaved changes</p>
+            <p className={styles.hint}>Save them before leaving, or leave without saving. Your draft stays saved in this browser either way.</p>
+            <div className={styles.modalActions}>
+              <button type="button" className={styles.cancel} autoFocus onClick={() => setLeaveOpen(false)}>Stay</button>
+              <button type="button" className={styles.cancel}
+                onClick={() => { setLeaveOpen(false); navigate('/articles') }}>
+                Leave without saving
+              </button>
+              <button type="button" className={styles.save} disabled={formDisabled}
+                onClick={() => requestSave(false)}>
+                {saving ? 'Saving…' : 'Save and Leave'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

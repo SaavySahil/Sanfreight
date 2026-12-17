@@ -106,3 +106,10 @@
 @media (prefers-reduced-motion: reduce) {
   .cancel, .confirm, .confirmPrimary, .input { transition: none; }
 }
+
+/* Title always present, long messages scroll, busy state. */
+.modal{max-height:calc(100dvh - 32px);overflow-y:auto}
+.msg{overflow-wrap:anywhere;white-space:pre-wrap}
+.cancel,.confirm,.confirmPrimary{min-height:44px}
+.cancel:disabled,.confirm:disabled,.confirmPrimary:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:640px){.input{font-size:16px}}

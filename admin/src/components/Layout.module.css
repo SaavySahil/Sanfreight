@@ -139,3 +139,8 @@
 .sessionStay{background:var(--primary);border:none;color:#fff;padding:10px 20px;border-radius:var(--radius);font-size:13px;font-weight:600;min-height:44px}
 .sessionStay:hover{background:var(--primary-light)}
 .main:focus{outline:none}
+
+/* Session modal + mobile nav tap targets. */
+.sessionModal{max-height:calc(100dvh - 32px);overflow-y:auto}
+.sessionCancel,.sessionStay{min-height:44px}
+@media(max-width:480px){.sessionActions{flex-direction:column-reverse}.sessionActions>*{width:100%}}

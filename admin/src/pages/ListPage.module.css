@@ -122,6 +122,108 @@
 @media(max-width:640px){.toggleRow{width:100%}.toggleBtn{flex:1;min-height:42px}.row{box-shadow:0 1px 2px rgba(30,41,59,.03)}}
 @media(max-width:640px){.row>span.title{flex:1 1 100%}}
 
-.checkCell{flex:0 0 auto!important;display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px}
-.row>span.checkCell{overflow:visible}
-@media(max-width:640px){.row>span.checkCell{flex:0 0 auto}.checkCell input{width:22px;height:22px}}
+/* UX pass: tap targets, search clear, status filters, selection,
+   tablet cards, phone labels. Same clean UI. */
+.addBtn{min-height:44px}
+.toggleBtn{min-height:40px;padding:9px 18px}
+.errorBox button{min-height:40px;padding:8px 16px}
+.edit,.del,.viewLink,.restoreBtn{min-height:40px;padding:9px 13px;font-size:12px}
+.edit:disabled,.del:disabled,.viewLink:disabled,.restoreBtn:disabled{opacity:.5;cursor:not-allowed}
+.actions{flex-wrap:wrap;row-gap:8px}
+
+.searchWrap{position:relative;flex:1;min-width:180px;max-width:340px;display:flex}
+.searchWrap .search{flex:1;min-width:0;max-width:none;width:100%;min-height:44px;padding-right:44px}
+.searchClear{
+  position:absolute;right:2px;top:50%;transform:translateY(-50%);
+  width:40px;height:40px;border:none;background:none;color:var(--text-muted);
+  font-size:18px;line-height:1;border-radius:var(--radius);
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.searchClear:hover{color:var(--primary);background:var(--surface2)}
+
+.filterRow{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.filterBtn{
+  background:var(--surface);border:1px solid var(--border);color:var(--text-muted);
+  min-height:40px;padding:8px 14px;border-radius:20px;font-size:12px;font-weight:600;
+  display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+}
+.filterBtn:hover{border-color:var(--primary);color:var(--primary)}
+.filterBtnActive{background:var(--primary);border-color:var(--primary);color:#fff}
+.filterBtnActive:hover{color:#fff}
+.filterCount{
+  background:var(--surface2);color:var(--text-muted);font-size:11px;font-weight:700;
+  padding:1px 8px;border-radius:10px;font-variant-numeric:tabular-nums;
+}
+.filterBtnActive .filterCount{background:rgba(255,255,255,.22);color:#fff}
+
+/* Selection checkbox: small box, big hit area */
+.checkCell{flex:0 0 44px !important;display:flex;align-items:center;justify-content:center;overflow:visible !important}
+.checkLabel{
+  width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;
+  cursor:pointer;border-radius:var(--radius);
+}
+.checkLabel:hover{background:var(--surface2)}
+.checkbox{width:20px;height:20px;accent-color:var(--primary);cursor:pointer;margin:0}
+.rowSelected{background:var(--primary-dim)}
+.rowSelected:hover{background:var(--primary-dim)}
+
+/* Clickable title + updated subtitle */
+.titleLink{color:var(--text);font-weight:600;overflow-wrap:anywhere}
+.titleLink:hover{color:var(--primary);text-decoration:underline}
+.titleSub{display:block;font-size:11px;font-weight:400;color:var(--text-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Job active/inactive toggle: a real tap target, not a tiny pill */
+.statusToggle{
+  min-height:40px;padding:8px 14px;border-radius:20px;border:1px solid transparent;
+  font-size:12px;font-weight:700;white-space:nowrap;
+  display:inline-flex;align-items:center;gap:6px;
+}
+.statusToggleActive{background:#dcfce7;color:#15803d;border-color:#bbf7d0}
+.statusToggleActive:hover:not(:disabled){background:#bbf7d0}
+.statusToggleInactive{background:#fee2e2;color:#b91c1c;border-color:#fecaca}
+.statusToggleInactive:hover:not(:disabled){background:#fecaca}
+.statusToggle:disabled{opacity:.55;cursor:not-allowed}
+.statusSub{display:block;font-size:11px;color:var(--text-muted);margin-top:4px;white-space:normal}
+
+/* Empty state with a clear next action */
+.emptyActions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.emptyBtn{
+  min-height:44px;padding:10px 20px;border-radius:var(--radius);font-size:13px;font-weight:600;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--primary);color:#fff;border:1px solid var(--primary);
+}
+.emptyBtn:hover{background:var(--primary-light)}
+.emptyBtnSecondary{background:var(--surface);color:var(--primary)}
+.emptyBtnSecondary:hover{background:var(--primary-dim)}
+
+/* Tablet: rows become cards well before they get squeezed.
+   Two columns on tablet, one on phone (below). */
+@media(max-width:1024px){
+  .table{background:transparent;border:none;border-radius:0;overflow:visible;box-shadow:none;
+    display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+  .thead{display:none}
+  .row{
+    flex-wrap:wrap;background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius);padding:16px;gap:8px 14px;align-items:center;
+    box-shadow:0 1px 2px rgba(30,41,59,.03);min-height:0;
+  }
+  .row>span{flex:0 1 auto;white-space:normal;overflow:visible;text-overflow:clip}
+  .row>span.title{flex:1 1 calc(100% - 58px);font-size:15px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+  .row>span[data-label]::before{
+    content:attr(data-label)": ";font-size:11px;font-weight:700;
+    text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);
+  }
+  .actions{flex:1 1 100% !important;margin-top:6px;padding-top:12px;
+    border-top:1px solid var(--border);justify-content:stretch}
+  .actions>*{flex:1 1 auto;padding:10px 8px;font-size:13px;min-height:44px}
+  .empty,.loading{grid-column:1/-1;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+  .searchWrap{max-width:none}
+}
+@media(max-width:640px){
+  .table{display:flex;flex-direction:column}
+  .row{width:100%}
+  .searchWrap{flex-basis:100%;width:100%}
+  .filterRow{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+  .filterBtn{flex:0 0 auto}
+}
+@media(max-width:1024px){.row:not(:has(.checkCell))>span.title{flex:1 1 100%}}

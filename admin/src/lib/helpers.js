@@ -1,16 +1,41 @@
 export const WEBSITE = 'https://sanfreightnew.vercel.app'
 
 /** Real server error message, never a generic one when the server said why. */
+const PLAIN_CODES = {
+  '2fa_required': 'Enter the 6-digit code from your authenticator app.',
+  invalid_code: 'That code is not correct. Check your authenticator app and try again.',
+  invalid_credentials: 'Email or password is not correct.',
+  invalid_password: 'That password is not correct.',
+  account_inactive: 'This account is inactive. Ask an admin to reactivate it.',
+  email_taken: 'A user with this email already exists.',
+  rate_limited: 'Too many attempts. Please wait a little and try again.',
+  too_many_requests: 'Too many attempts. Please wait a little and try again.',
+}
+
 export function serverError(err, fallback = 'Something went wrong. Please try again.') {
+  const status = err?.response?.status
+  if (status === 429) return 'Too many attempts. Please wait a little and try again.'
   const d = err?.response?.data
-  if (typeof d === 'string' && d.trim() && !d.trim().startsWith('<')) return d.trim()
+  if (typeof d === 'string' && d.trim() && !d.trim().startsWith('<')) {
+    const t = d.trim()
+    return PLAIN_CODES[t] || (/^[a-z][a-z0-9_]*$/.test(t) ? fallback : t)
+  }
   const msg = d?.error || d?.message || d?.detail
-  if (typeof msg === 'string' && msg.trim()) return msg.trim()
+  if (typeof msg === 'string' && msg.trim()) {
+    const t = msg.trim()
+    if (PLAIN_CODES[t]) return PLAIN_CODES[t]
+    // Bare machine codes (snake_case, no spaces) are never shown raw.
+    if (/^[a-z][a-z0-9_]*$/.test(t)) return fallback
+    return t
+  }
   if (Array.isArray(d?.errors) && d.errors.length) {
     return d.errors.map(e => (typeof e === 'string' ? e : e?.message || e?.msg)).filter(Boolean).join('; ') || fallback
   }
-  if (err?.response?.status === 404) return 'Not found on the server. It may have been deleted.'
-  if (err?.response?.status === 403) return 'You do not have permission for this action.'
+  if (status === 404) return 'Not found on the server. It may have been deleted.'
+  if (status === 403) return 'You do not have permission for this action.'
+  if (status === 401) return 'Your session has expired. Please sign in again.'
+  if (status === 400 || status === 422) return 'Please check the details and try again.'
+  if (status >= 500) return 'The server had a problem. Please try again in a moment.'
   if (!err?.response && err?.message) return 'Could not reach the server. Check your connection and try again.'
   return fallback
 }

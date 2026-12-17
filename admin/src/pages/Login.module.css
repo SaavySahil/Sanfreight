@@ -118,3 +118,17 @@
 .forgotLink{font-size:13px;font-weight:600;color:var(--primary)}
 .forgotLink:hover{text-decoration:underline}
 .slowHint{color:var(--text-muted)}
+
+/* Show-password, inline errors, tap targets, phone inputs. Same clean card. */
+.passwordWrap{position:relative;margin-bottom:18px}
+.passwordWrap .input{margin-bottom:0;padding-right:76px}
+.showBtn{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-width:60px;min-height:44px;padding:8px 10px;background:none;border:0;border-radius:6px;color:var(--primary);font-size:13px;font-weight:600}
+.showBtn:hover{background:var(--primary-dim)}
+.fieldError{display:block;font-size:12.5px;color:#c53030;margin:-10px 0 16px;line-height:1.5}
+.inputError{border-color:#c53030!important}
+.hint{font-size:12.5px;color:var(--text-muted);line-height:1.6;margin:-8px 0 18px}
+.forgotLink{display:inline-flex;align-items:center;min-height:44px;padding:6px 8px}
+.secondaryBtn{width:100%;min-height:48px;margin-top:10px;background:var(--surface);border:1px solid var(--border);color:var(--primary);border-radius:8px;font-weight:600;font-size:14px}
+.secondaryBtn:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:640px){.input{font-size:16px}}
+.card fieldset{display:flex;flex-direction:column}

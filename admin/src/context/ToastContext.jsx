@@ -10,7 +10,8 @@ export function ToastProvider({ children }) {
 
   const addToast = useCallback((message, type = 'success') => {
     const id = ++_id
-    setToasts(prev => [...prev, { id, message, type }])
+    // Stack, newest last; keep at most five so the screen never fills up.
+    setToasts(prev => [...prev, { id, message, type }].slice(-5))
   }, [])
 
   const removeToast = useCallback(id => {
@@ -20,7 +21,11 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={addToast}>
       {children}
-      <div style={{ position: 'fixed', bottom: '24px', right: '24px', display: 'flex', flexDirection: 'column', gap: '10px', zIndex: 9999 }}>
+      <div aria-live="off" style={{
+        position: 'fixed', bottom: 'calc(24px + env(safe-area-inset-bottom))', right: '24px',
+        left: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'flex-end',
+        gap: '10px', zIndex: 9999, maxWidth: 'calc(100vw - 32px)', pointerEvents: 'none',
+      }}>
         {toasts.map(t => (
           <Toast key={t.id} message={t.message} type={t.type} onClose={() => removeToast(t.id)} />
         ))}

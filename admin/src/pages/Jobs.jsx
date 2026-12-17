@@ -1,73 +1,227 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import client from '../api/client.js'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { SkeletonRow } from '../components/Skeleton.jsx'
-import ConfirmModal from '../components/ConfirmModal.jsx'
-import BulkBar from '../components/BulkBar.jsx'
-import { useBulkSelection } from '../hooks/useBulkSelection.js'
+import BulkBar, { ConfirmDialog, PreviewDialog } from '../components/BulkBar.jsx'
+import useBulkSelection from '../hooks/useBulkSelection.js'
 import { useToast } from '../context/ToastContext.jsx'
-import { asArray, fmtDate, fmtDateTime, jobStatus, jobUrl, serverError } from '../lib/helpers.js'
+import { asArray, asRecord, fmtDate, fmtDateTime, jobStatus, jobUrl, serverError, slugify } from '../lib/helpers.js'
 import styles from './ListPage.module.css'
+
+const STATUS_FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
+  { value: 'scheduled', label: 'Scheduled' },
+]
+const COPY_FIELDS = ['title', 'department', 'location', 'type', 'description', 'requirements',
+  'meta_title', 'meta_description', 'og_image', 'image_alt']
 
 export default function Jobs() {
   const qc = useQueryClient()
   const addToast = useToast()
-  const [trashed, setTrashed] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const trashed = params.get('tab') === 'trash'
+  const search = params.get('q') || ''
+  const statusParam = params.get('status') || 'all'
+  const statusFilter = STATUS_FILTERS.some(f => f.value === statusParam) ? statusParam : 'all'
+  // {kind:'trash'|'permanent'|'deactivate', item} | {kind:'bulk-trash'|'bulk-permanent'|'bulk-deactivate', ids/items}
   const [confirm, setConfirm] = useState(null)
-  const [search, setSearch] = useState('')
-  const bulk = useBulkSelection()
+  const [preview, setPreview] = useState(null)
+  const [pendingKey, setPendingKey] = useState(null)
+
+  const updateParams = (patch, replace = false) => {
+    setParams(prev => {
+      const next = new URLSearchParams(prev)
+      Object.entries(patch).forEach(([k, v]) => {
+        if (!v || v === 'all') next.delete(k)
+        else next.set(k, v)
+      })
+      return next
+    }, { replace })
+  }
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['admin-jobs', trashed ? 'trashed' : 'live'],
     queryFn: () => client.get('/api/admin/jobs', { params: trashed ? { trashed: 1 } : {} })
       .then(r => asArray(r.data)),
   })
-  const jobs = data || []
+  const jobs = useMemo(() => data || [], [data])
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['admin-jobs'] })
     qc.invalidateQueries({ queryKey: ['dashboard-stats'] })
   }
 
-  const toggleMutation = useMutation({
-    mutationFn: ({ id, is_active }) => client.put(`/api/admin/jobs/${id}`, { is_active }),
-    onSuccess: res => {
-      invalidate()
-      addToast(res.data?.is_active ? 'Job activated, now live on Careers page' : 'Job deactivated', 'success')
+  const runMutation = useMutation({
+    mutationFn: async ({ key, ids, fn }) => {
+      setPendingKey(key)
+      const results = await Promise.allSettled(ids.map(fn))
+      const failed = ids.filter((_, i) => results[i].status === 'rejected')
+      return { failed, firstError: results.find(r => r.status === 'rejected')?.reason }
     },
-    onError: err => addToast(serverError(err, 'Failed to update job status'), 'error'),
-  })
-  const trashMutation = useMutation({
-    mutationFn: id => client.delete(`/api/admin/jobs/${id}`),
-    onSuccess: () => { invalidate(); addToast('Moved to trash. You can restore it from the Trash tab.', 'success') },
-    onError: err => addToast(serverError(err, 'Delete failed'), 'error'),
-  })
-  const restoreMutation = useMutation({
-    mutationFn: id => client.post(`/api/admin/jobs/${id}/restore`),
-    onSuccess: () => { invalidate(); addToast('Job restored', 'success') },
-    onError: err => addToast(serverError(err, 'Restore failed'), 'error'),
-  })
-  const permanentMutation = useMutation({
-    mutationFn: id => client.delete(`/api/admin/jobs/${id}/permanent`),
-    onSuccess: () => { invalidate(); addToast('Job deleted permanently', 'success') },
-    onError: err => addToast(serverError(err, 'Permanent delete failed'), 'error'),
+    onSettled: () => setPendingKey(null),
   })
 
-  const bulkMutation = useMutation({
-    mutationFn: (action) => client.post('/api/admin/jobs/bulk', { ids: bulk.ids, action }),
-    onSuccess: (_res, action) => {
-      invalidate()
-      bulk.clear()
-      addToast(`Bulk ${action} done`, 'success')
-    },
-    onError: err => addToast(serverError(err, 'Bulk action failed'), 'error'),
+  const run = ({ action, ids, fn, successMsg, failMsg, bulk = ids.length > 1 }) => {
+    runMutation.mutate(
+      { key: bulk ? `bulk:${action}` : `${action}:${ids[0]}`, ids, fn },
+      {
+        onSuccess: ({ failed, firstError }) => {
+          invalidate()
+          setConfirm(null)
+          if (failed.length === 0) {
+            selection.clear()
+            addToast(successMsg(ids.length), 'success')
+          } else if (failed.length < ids.length) {
+            selection.keepOnly(failed)
+            addToast(`${ids.length - failed.length} done, ${failed.length} failed: ${serverError(firstError, failMsg)}`, 'error')
+          } else {
+            addToast(serverError(firstError, failMsg), 'error')
+          }
+        },
+      },
+    )
+  }
+
+  const setActive = (j, active) => client.put(`/api/admin/jobs/${j.id}`, {
+    status: active ? 'active' : 'inactive',
+    is_active: active,
+    scheduled_at: null,
   })
 
-  const q = search.toLowerCase()
-  const filtered = jobs.filter(j =>
+  const activate = (items, bulk = false) => run({
+    bulk, action: bulk ? 'bulk-activate' : 'activate',
+    ids: items.map(j => j.id),
+    fn: id => setActive(items.find(j => j.id === id), true),
+    successMsg: n => (n > 1 ? `${n} jobs activated, now live on the Careers page` : 'Job activated, now live on the Careers page'),
+    failMsg: 'Failed to activate job',
+  })
+  const deactivate = (items, bulk = false) => run({
+    bulk, action: bulk ? 'bulk-deactivate' : 'deactivate',
+    ids: items.map(j => j.id),
+    fn: id => setActive(items.find(j => j.id === id), false),
+    successMsg: n => (n > 1 ? `${n} jobs deactivated, no longer on the Careers page` : 'Job deactivated, no longer on the Careers page'),
+    failMsg: 'Failed to deactivate job',
+  })
+  const trash = (ids, bulk = false) => run({
+    bulk, action: bulk ? 'bulk-trash' : 'trash', ids,
+    fn: id => client.delete(`/api/admin/jobs/${id}`),
+    successMsg: n => (n > 1 ? `${n} jobs moved to trash. Restore them from the Trash tab.` : 'Moved to trash. You can restore it from the Trash tab.'),
+    failMsg: 'Delete failed',
+  })
+  const restore = (ids, bulk = false) => run({
+    bulk, action: bulk ? 'bulk-restore' : 'restore', ids,
+    fn: id => client.post(`/api/admin/jobs/${id}/restore`),
+    successMsg: n => (n > 1 ? `${n} jobs restored` : 'Job restored'),
+    failMsg: 'Restore failed',
+  })
+  const permanent = (ids, bulk = false) => run({
+    bulk, action: bulk ? 'bulk-permanent' : 'permanent', ids,
+    fn: id => client.delete(`/api/admin/jobs/${id}/permanent`),
+    successMsg: n => (n > 1 ? `${n} jobs deleted permanently` : 'Job deleted permanently'),
+    failMsg: 'Permanent delete failed',
+  })
+
+  const duplicate = j => run({
+    action: 'duplicate', ids: [j.id],
+    fn: async () => {
+      const full = asRecord((await client.get(`/api/admin/jobs/${j.id}`)).data, 'job') || j
+      const payload = { status: 'inactive', is_active: false, scheduled_at: null }
+      COPY_FIELDS.forEach(f => { if (full[f] != null) payload[f] = full[f] })
+      payload.title = `${full.title || 'Untitled'} (Copy)`
+      payload.slug = `${slugify(payload.title)}-${Date.now().toString(36)}`
+      return client.post('/api/admin/jobs', payload)
+    },
+    successMsg: () => 'Copy created as inactive. Edit it before activating.',
+    failMsg: 'Duplicate failed',
+  })
+
+  const openPreview = async j => {
+    setPendingKey(`preview:${j.id}`)
+    try {
+      const full = asRecord((await client.get(`/api/admin/jobs/${j.id}`)).data, 'job') || j
+      setPreview({
+        title: full.title,
+        meta: [full.department, full.location, full.type, jobStatus(full)].filter(Boolean).join(' · '),
+        sections: [
+          { html: full.description },
+          ...(full.requirements ? [{ heading: 'Requirements', html: full.requirements }] : []),
+        ],
+      })
+    } catch (err) {
+      addToast(serverError(err, 'Could not load the preview'), 'error')
+    } finally {
+      setPendingKey(null)
+    }
+  }
+
+  const q = search.trim().toLowerCase()
+  const searched = jobs.filter(j =>
     !q || j.title?.toLowerCase().includes(q) || j.department?.toLowerCase().includes(q) || j.location?.toLowerCase().includes(q))
+  const filtered = trashed || statusFilter === 'all'
+    ? searched
+    : searched.filter(j => jobStatus(j) === statusFilter)
+  const countFor = value => (value === 'all' ? searched.length : searched.filter(j => jobStatus(j) === value).length)
+
+  const selection = useBulkSelection(filtered.map(j => j.id))
+  const selectedItems = filtered.filter(j => selection.isSelected(j.id))
+  const bulkPending = Boolean(pendingKey?.startsWith('bulk:'))
+  const rowPending = (action, id) => pendingKey === `${action}:${id}`
+
+  const selectAllRef = useRef(null)
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = selection.someVisibleSelected
+  }, [selection.someVisibleSelected])
+
+  const clearSearchAndFilter = () => updateParams({ q: '', status: '' })
+  const isFilteredEmpty = filtered.length === 0 && (search || (!trashed && statusFilter !== 'all'))
+
+  const bulkActions = trashed
+    ? [
+      { key: 'bulk-restore', label: 'Restore selected', pendingLabel: 'Restoring…', onClick: () => restore(selection.selectedIds, true) },
+      { key: 'bulk-permanent', label: 'Delete forever', pendingLabel: 'Deleting…', tone: 'danger', onClick: () => setConfirm({ kind: 'bulk-permanent', ids: selection.selectedIds }) },
+    ]
+    : [
+      { key: 'bulk-activate', label: 'Activate selected', pendingLabel: 'Activating…', onClick: () => activate(selectedItems, true) },
+      { key: 'bulk-deactivate', label: 'Deactivate selected', pendingLabel: 'Deactivating…', onClick: () => setConfirm({ kind: 'bulk-deactivate', items: selectedItems }) },
+      { key: 'bulk-trash', label: 'Move to trash', pendingLabel: 'Moving…', tone: 'danger', onClick: () => setConfirm({ kind: 'bulk-trash', ids: selection.selectedIds }) },
+    ]
+
+  const confirmCopy = confirm && {
+    'permanent': {
+      title: 'Delete forever?', tone: 'danger', label: 'Delete Forever', pendingLabel: 'Deleting…',
+      message: `Permanently delete "${confirm.item?.title}"? This cannot be undone.`,
+      go: () => permanent([confirm.item.id]),
+    },
+    'bulk-permanent': {
+      title: 'Delete forever?', tone: 'danger', label: 'Delete Forever', pendingLabel: 'Deleting…',
+      message: `Permanently delete ${confirm.ids?.length} jobs? This cannot be undone.`,
+      go: () => permanent(confirm.ids, true),
+    },
+    'trash': {
+      title: 'Move to trash?', tone: 'danger', label: 'Move to Trash', pendingLabel: 'Moving to trash…',
+      message: `Move "${confirm.item?.title}" to trash? You can restore it later from the Trash tab.`,
+      go: () => trash([confirm.item.id]),
+    },
+    'bulk-trash': {
+      title: 'Move to trash?', tone: 'danger', label: 'Move to Trash', pendingLabel: 'Moving to trash…',
+      message: `Move ${confirm.ids?.length} jobs to trash? You can restore them later from the Trash tab.`,
+      go: () => trash(confirm.ids, true),
+    },
+    'deactivate': {
+      title: 'Deactivate this job?', tone: 'default', label: 'Deactivate', pendingLabel: 'Deactivating…',
+      message: `"${confirm.item?.title}" will come off the Careers page. You can activate it again any time.`,
+      go: () => deactivate([confirm.item]),
+    },
+    'bulk-deactivate': {
+      title: 'Deactivate selected jobs?', tone: 'default', label: 'Deactivate', pendingLabel: 'Deactivating…',
+      message: `${confirm.items?.length} jobs will come off the Careers page. You can activate them again any time.`,
+      go: () => deactivate(confirm.items, true),
+    },
+  }[confirm.kind]
 
   return (
     <div>
@@ -77,118 +231,163 @@ export default function Jobs() {
       </div>
 
       <div className={styles.toolbar}>
-        <div className={styles.toggleRow} role="group" aria-label="Job list">
-          <button className={`${styles.toggleBtn} ${!trashed ? styles.toggleBtnActive : ''}`}
-            onClick={() => { setTrashed(false); bulk.clear() }} aria-pressed={!trashed}>Jobs</button>
-          <button className={`${styles.toggleBtn} ${trashed ? styles.toggleBtnActive : ''}`}
-            onClick={() => { setTrashed(true); bulk.clear() }} aria-pressed={trashed}>Trash</button>
+        <div className={styles.toggleRow} role="tablist" aria-label="Job list">
+          <button type="button" role="tab" aria-selected={!trashed}
+            className={`${styles.toggleBtn} ${!trashed ? styles.toggleBtnActive : ''}`}
+            onClick={() => updateParams({ tab: '' })}>Jobs</button>
+          <button type="button" role="tab" aria-selected={trashed}
+            className={`${styles.toggleBtn} ${trashed ? styles.toggleBtnActive : ''}`}
+            onClick={() => updateParams({ tab: 'trash', status: '' })}>Trash</button>
         </div>
-        <input className={styles.search} placeholder="Search jobs…" value={search}
-          onChange={e => setSearch(e.target.value)} aria-label="Search jobs" />
-        {search && <span className={styles.searchCount}>{filtered.length} result{filtered.length !== 1 ? 's' : ''}</span>}
+        <span className={styles.searchWrap}>
+          <input className={styles.search} type="search" placeholder="Search jobs…" value={search}
+            onChange={e => updateParams({ q: e.target.value }, true)}
+            onKeyDown={e => { if (e.key === 'Escape' && search) updateParams({ q: '' }, true) }}
+            aria-label="Search jobs" />
+          {search && (
+            <button type="button" className={styles.searchClear} aria-label="Clear search"
+              onClick={() => updateParams({ q: '' }, true)}>×</button>
+          )}
+        </span>
+        {filtered.length > 0 && (
+          <button type="button" className={styles.filterBtn} aria-pressed={selection.allVisibleSelected}
+            onClick={selection.toggleAllVisible}>
+            {selection.allVisibleSelected ? 'Clear selection' : `Select all visible (${filtered.length})`}
+          </button>
+        )}
+        {(search || (!trashed && statusFilter !== 'all')) && (
+          <span className={styles.searchCount} aria-live="polite">
+            {filtered.length} result{filtered.length !== 1 ? 's' : ''}
+          </span>
+        )}
       </div>
 
-      <BulkBar
-        count={bulk.count}
-        noun="job"
-        pending={bulkMutation.isPending}
-        onClear={bulk.clear}
-        onAction={action => bulkMutation.mutate(action)}
-        actions={trashed
-          ? [
-              { value: 'restore', label: 'Restore' },
-              { value: 'delete', label: 'Delete forever', danger: true, confirm: `Permanently delete ${bulk.count} job(s)? This cannot be undone.` },
-            ]
-          : [
-              { value: 'publish', label: 'Publish (activate)' },
-              { value: 'unpublish', label: 'Unpublish (deactivate)' },
-              { value: 'trash', label: 'Move to trash', danger: true },
-            ]}
-      />
+      {!trashed && (
+        <div className={styles.filterRow} role="group" aria-label="Filter by status">
+          {STATUS_FILTERS.map(f => (
+            <button key={f.value} type="button" aria-pressed={statusFilter === f.value}
+              className={`${styles.filterBtn} ${statusFilter === f.value ? styles.filterBtnActive : ''}`}
+              onClick={() => updateParams({ status: f.value })}>
+              {f.label}<span className={styles.filterCount}>{countFor(f.value)}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div className={styles.errorBox} role="alert">
           <span>{serverError(error, 'Could not load jobs.')}</span>
-          <button onClick={() => refetch()}>Retry</button>
+          <button type="button" onClick={() => refetch()}>Retry</button>
         </div>
       )}
 
       {isLoading ? (
-        <div className={styles.table} role="table" aria-label="Job listings">
+        <div className={styles.table} aria-busy="true" aria-label="Loading jobs">
           {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={5} />)}
         </div>
       ) : (
         <div className={styles.table}>
-          <div className={`${styles.row} ${styles.thead}`} role="row">
+          <div className={`${styles.row} ${styles.thead}`}>
             <span className={styles.checkCell}>
-              <input type="checkbox" aria-label="Select all visible jobs"
-                checked={bulk.allSelected(filtered.map(j => j.id))}
-                ref={el => { if (el) el.indeterminate = bulk.someSelected(filtered.map(j => j.id)) }}
-                onChange={() => bulk.toggleAll(filtered.map(j => j.id))} />
+              <label className={styles.checkLabel}>
+                <input ref={selectAllRef} type="checkbox" className={styles.checkbox}
+                  checked={selection.allVisibleSelected}
+                  disabled={filtered.length === 0}
+                  onChange={selection.toggleAllVisible}
+                  aria-label="Select all visible jobs" />
+              </label>
             </span>
-            <span className={styles.title} role="columnheader">Title</span><span>Department</span><span>Type</span>
+            <span className={styles.title}>Title</span><span>Department</span><span>Type</span>
             <span>Status</span><span className={styles.actions}>Actions</span>
           </div>
           {filtered.map(j => {
             const status = jobStatus(j)
+            const updated = j.updated_at || j.created_at
+            const toggling = rowPending('activate', j.id) || rowPending('deactivate', j.id)
             return (
-              <div key={j.id} className={styles.row}>
+              <div key={j.id} className={`${styles.row} ${selection.isSelected(j.id) ? styles.rowSelected : ''}`}>
                 <span className={styles.checkCell}>
-                  <input type="checkbox" checked={bulk.isSelected(j.id)}
-                    onChange={() => bulk.toggle(j.id)}
-                    aria-label={`Select job ${j.title}`} />
+                  <label className={styles.checkLabel}>
+                    <input type="checkbox" className={styles.checkbox}
+                      checked={selection.isSelected(j.id)}
+                      onChange={() => selection.toggle(j.id)}
+                      aria-label={`Select "${j.title}"`} />
+                  </label>
                 </span>
-                <span className={styles.title}>{j.title}</span>
+                <span className={styles.title}>
+                  {trashed
+                    ? j.title
+                    : <Link className={styles.titleLink} to={`/jobs/${j.id}/edit`}>{j.title}</Link>}
+                  {updated && (
+                    <span className={styles.titleSub}>
+                      {j.updated_at ? 'Updated' : 'Created'} {fmtDate(updated)}
+                    </span>
+                  )}
+                </span>
                 <span className={styles.muted} data-label="Department">{j.department || '—'}</span>
-                <span><StatusBadge value={j.type} /></span>
-                <span>
+                <span data-label="Type"><StatusBadge value={j.type} /></span>
+                <span data-label="Status">
                   {trashed || status === 'scheduled' ? (
                     <StatusBadge value={status} />
                   ) : (
                     <button
-                      onClick={() => toggleMutation.mutate({ id: j.id, is_active: !j.is_active })}
-                      disabled={toggleMutation.isPending}
-                      title={j.is_active ? 'Click to deactivate' : 'Click to activate'}
+                      type="button"
+                      className={`${styles.statusToggle} ${j.is_active ? styles.statusToggleActive : styles.statusToggleInactive}`}
+                      disabled={toggling}
                       aria-pressed={Boolean(j.is_active)}
-                      aria-label={`${j.title} is ${j.is_active ? 'active' : 'inactive'}. ${j.is_active ? 'Deactivate' : 'Activate'} it`}
-                      style={{
-                        background: j.is_active ? '#dcfce7' : '#fee2e2',
-                        color: j.is_active ? '#166534' : '#b91c1c',
-                        border: 'none', borderRadius: '12px',
-                        padding: '4px 11px', fontSize: '11px', fontWeight: 700,
-                        cursor: 'pointer', whiteSpace: 'nowrap',
-                      }}
+                      aria-label={j.is_active ? `Deactivate "${j.title}"` : `Activate "${j.title}"`}
+                      title={j.is_active ? 'Click to deactivate' : 'Click to activate'}
+                      onClick={() => (j.is_active
+                        ? setConfirm({ kind: 'deactivate', item: j })
+                        : activate([j]))}
                     >
-                      {j.is_active ? '● Active' : '○ Inactive'}
+                      {toggling ? 'Updating…' : j.is_active ? '● Active' : '○ Inactive'}
                     </button>
                   )}
                   {status === 'scheduled' && !trashed && (
-                    <span className={styles.muted} style={{ display: 'block', fontSize: 11, marginTop: 3 }}>
-                      {fmtDateTime(j.scheduled_at)}
-                    </span>
+                    <span className={styles.statusSub}>Goes live {fmtDateTime(j.scheduled_at)}</span>
                   )}
                   {trashed && j.deleted_at && (
-                    <span className={styles.muted} style={{ display: 'block', fontSize: 11, marginTop: 3 }}>
-                      Deleted {fmtDate(j.deleted_at)}
-                    </span>
+                    <span className={styles.statusSub}>Deleted {fmtDate(j.deleted_at)}</span>
                   )}
                 </span>
                 <span className={styles.actions}>
                   {trashed ? (
                     <>
-                      <button className={styles.restoreBtn} disabled={restoreMutation.isPending}
-                        onClick={() => restoreMutation.mutate(j.id)}>Restore</button>
-                      <button className={styles.del} onClick={() => setConfirm({ kind: 'permanent', item: j })}>
-                        Delete Forever
+                      <button type="button" className={styles.restoreBtn} disabled={rowPending('restore', j.id)}
+                        onClick={() => restore([j.id])}>
+                        {rowPending('restore', j.id) ? 'Restoring…' : 'Restore'}
+                      </button>
+                      <button type="button" className={styles.del} disabled={rowPending('permanent', j.id)}
+                        onClick={() => setConfirm({ kind: 'permanent', item: j })}>
+                        {rowPending('permanent', j.id) ? 'Deleting…' : 'Delete Forever'}
                       </button>
                     </>
                   ) : (
                     <>
-                      {status === 'active' && (
+                      {status === 'active' ? (
                         <a className={styles.viewLink} href={jobUrl(j)} target="_blank" rel="noreferrer">View</a>
+                      ) : (
+                        <button type="button" className={styles.viewLink} disabled={rowPending('preview', j.id)}
+                          onClick={() => openPreview(j)}>
+                          {rowPending('preview', j.id) ? 'Loading…' : 'Preview'}
+                        </button>
+                      )}
+                      {status === 'scheduled' && (
+                        <button type="button" className={styles.restoreBtn} disabled={rowPending('activate', j.id)}
+                          onClick={() => activate([j])}>
+                          {rowPending('activate', j.id) ? 'Activating…' : 'Activate Now'}
+                        </button>
                       )}
                       <Link to={`/jobs/${j.id}/edit`} className={styles.edit}>Edit</Link>
-                      <button className={styles.del} onClick={() => setConfirm({ kind: 'trash', item: j })}>Delete</button>
+                      <button type="button" className={styles.viewLink} disabled={rowPending('duplicate', j.id)}
+                        onClick={() => duplicate(j)}>
+                        {rowPending('duplicate', j.id) ? 'Copying…' : 'Duplicate'}
+                      </button>
+                      <button type="button" className={styles.del} disabled={rowPending('trash', j.id)}
+                        onClick={() => setConfirm({ kind: 'trash', item: j })}>
+                        {rowPending('trash', j.id) ? 'Deleting…' : 'Delete'}
+                      </button>
                     </>
                   )}
                 </span>
@@ -196,29 +395,47 @@ export default function Jobs() {
             )
           })}
           {filtered.length === 0 && !error && (
-            <p className={styles.empty}>
-              {search ? 'No results found.'
-                : trashed ? 'Trash is empty. Deleted jobs appear here and can be restored.'
-                : 'No job listings yet.'}
-            </p>
+            <div className={styles.empty}>
+              <p>
+                {isFilteredEmpty ? 'No jobs match your search or filter.'
+                  : trashed ? 'Trash is empty. Deleted jobs appear here and can be restored.'
+                  : 'No job listings yet. Add your first one.'}
+              </p>
+              <span className={styles.emptyActions}>
+                {isFilteredEmpty && (
+                  <button type="button" className={`${styles.emptyBtn} ${styles.emptyBtnSecondary}`}
+                    onClick={clearSearchAndFilter}>Clear search and filters</button>
+                )}
+                {!trashed && !isFilteredEmpty && (
+                  <Link to="/jobs/new" className={styles.emptyBtn}>+ Add Job</Link>
+                )}
+                {trashed && !isFilteredEmpty && (
+                  <button type="button" className={`${styles.emptyBtn} ${styles.emptyBtnSecondary}`}
+                    onClick={() => updateParams({ tab: '' })}>View jobs</button>
+                )}
+              </span>
+            </div>
           )}
         </div>
       )}
 
-      {confirm && (
-        <ConfirmModal
-          message={confirm.kind === 'permanent'
-            ? `Permanently delete "${confirm.item.title}"? This cannot be undone.`
-            : `Move "${confirm.item.title}" to trash? You can restore it later.`}
-          confirmLabel={confirm.kind === 'permanent' ? 'Delete Forever' : 'Move to Trash'}
-          onConfirm={() => {
-            if (confirm.kind === 'permanent') permanentMutation.mutate(confirm.item.id)
-            else trashMutation.mutate(confirm.item.id)
-            setConfirm(null)
-          }}
+      <BulkBar count={selection.count} noun="job" actions={bulkActions}
+        pending={bulkPending} pendingAction={pendingKey?.replace('bulk:', '')} onClear={selection.clear} />
+
+      {confirm && confirmCopy && (
+        <ConfirmDialog
+          tone={confirmCopy.tone}
+          pending={runMutation.isPending}
+          pendingLabel={confirmCopy.pendingLabel}
+          title={confirmCopy.title}
+          message={confirmCopy.message}
+          confirmLabel={confirmCopy.label}
+          onConfirm={confirmCopy.go}
           onCancel={() => setConfirm(null)}
         />
       )}
+
+      {preview && <PreviewDialog {...preview} onClose={() => setPreview(null)} />}
     </div>
   )
 }

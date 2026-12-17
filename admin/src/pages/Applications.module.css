@@ -278,3 +278,60 @@
 
 .tdCheck{width:36px;text-align:center}
 @media(max-width:640px){.table td.tdCheck{display:block;padding-bottom:2px}.tdCheck input{width:22px;height:22px}}
+
+/* UX fixes: single page scroll (no fixed-height double scroll), search,
+   pagination, undo bar, tap targets. Same clean design. */
+.page { height: auto; overflow: visible; }
+.tableWrap { flex: none; overflow-x: auto; overflow-y: visible; }
+.dimmed { opacity: .55; transition: opacity .15s; }
+.searchWrap { position: relative; flex: 1; min-width: 180px; max-width: 360px; display: flex; }
+.searchWrap .searchInput { flex: 1; max-width: none; padding-right: 40px; }
+.clearSearch {
+  position: absolute; right: 2px; top: 50%; transform: translateY(-50%);
+  width: 38px; height: 38px; border: none; background: none; cursor: pointer;
+  color: var(--text-muted); font-size: 13px; border-radius: 6px;
+}
+.clearSearch:hover { color: var(--text); background: var(--surface2); }
+.searchCount { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.nameBtn {
+  background: none; border: none; padding: 4px 0; font: inherit; font-weight: 600;
+  color: var(--primary); cursor: pointer; text-align: left; min-height: 32px;
+}
+.nameBtn:hover { text-decoration: underline; }
+.pagination {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; padding: 4px 28px 28px; font-size: 12.5px; color: var(--text-muted);
+}
+.pageBtns { display: inline-flex; align-items: center; gap: 10px; }
+.undoBar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  margin: 14px 28px 0; padding: 10px 14px; font-size: 13px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+}
+.undoBtn {
+  background: none; border: 1px solid var(--primary); color: var(--primary);
+  padding: 7px 14px; border-radius: 6px; font-size: 12px; font-weight: 700;
+  cursor: pointer; min-height: 38px;
+}
+.undoDismiss {
+  margin-left: auto; width: 38px; height: 38px; border: none; background: none;
+  color: var(--text-muted); cursor: pointer; border-radius: 6px;
+}
+.unsavedHint { font-size: 11.5px; color: var(--warning); font-weight: 600; }
+.closeBtn { width: 40px; height: 40px; }
+.viewBtn, .delRowBtn { min-height: 38px; }
+.viewBtn:disabled, .downloadBtn:disabled { opacity: .55; cursor: not-allowed; }
+.tdCheck input { width: 20px; height: 20px; cursor: pointer; }
+.statusSelect { min-height: 42px; }
+.saveNotesBtn { min-height: 40px; padding: 9px 18px; }
+.deleteBtn { min-height: 42px; }
+@media (max-width: 640px) {
+  .searchWrap { max-width: none; flex-basis: 100%; }
+  .pagination { padding: 4px 0 24px; }
+  .pagination .exportBtn { width: auto; }
+  .undoBar { margin: 14px 0 0; }
+  .filterBtn { min-height: 42px; }
+  .viewBtn, .delRowBtn { min-height: 44px; }
+  .contactBtn { min-height: 44px; }
+  .table td.tdCheck input { width: 24px; height: 24px; }
+}

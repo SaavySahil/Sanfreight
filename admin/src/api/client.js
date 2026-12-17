@@ -33,7 +33,11 @@ client.interceptors.response.use(
     if (err.response?.status === 401 && !isAuthForm) {
       localStorage.removeItem('sanfreight_token')
       localStorage.removeItem('sanfreight_user')
-      try { sessionStorage.setItem('sanfreight_session_message', 'Your session has expired. Please sign in again.') } catch { /* ignore */ }
+      try {
+        sessionStorage.setItem('sanfreight_session_message', 'Your session has expired. Please sign in again.')
+        const here = window.location.pathname + window.location.search
+        if (here && !here.startsWith('/login')) sessionStorage.setItem('sanfreight_return_to', here)
+      } catch { /* ignore */ }
       if (window.location.pathname !== '/login') window.location.href = '/login'
     }
     return Promise.reject(err)
