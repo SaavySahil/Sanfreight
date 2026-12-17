@@ -53,7 +53,7 @@ function renderCard(article: Article): string {
         <div class="left-container">
             <div class="image-wrapper">
                 <div class="image-content">
-                                            <picture ><source srcset="${escapeHtml(img)}" media="(min-width: 960px)" /><img src="${escapeHtml(img)}" loading="lazy" data-src="" alt="" class="picture" draggable="false" /></picture>                                    </div>
+                                            <picture ><source srcset="${escapeHtml(img)}" media="(min-width: 960px)" /><img src="${escapeHtml(img)}" loading="lazy" data-src="" alt="${escapeHtml(article.image_alt || article.title)}" class="picture" draggable="false" /></picture>                                    </div>
             </div>
                             <div class="date-wrapper">
                     <div class="date">

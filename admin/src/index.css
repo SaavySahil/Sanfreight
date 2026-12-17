@@ -8,6 +8,11 @@
   --primary-light: #30307c;
   --accent:        #C62828;
   --accent-dim:    #FEF2F2;
+  --primary-dim:   rgba(35,35,95,0.08);
+  --surface2:      #F1F5F9;
+  --success:       #2A7D4F;
+  --warning:       #B45309;
+  --danger:        #C62828;
 
   /* Surface */
   --bg:       #F8F9FB;

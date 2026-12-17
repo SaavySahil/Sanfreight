@@ -24,7 +24,11 @@ client.interceptors.request.use((config) => {
 client.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
+    const url = err.config?.url || ''
+    // A wrong current password on change-password (or a failed login) is a
+    // form error, not an expired session: do not log the user out for it.
+    const isAuthForm = url.includes('/api/auth/login') || url.includes('/api/auth/change-password')
+    if (err.response?.status === 401 && !isAuthForm) {
       localStorage.removeItem('sanfreight_token')
       localStorage.removeItem('sanfreight_user')
       window.location.href = '/login'

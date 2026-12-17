@@ -105,3 +105,15 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+
+.nav { overflow-y: auto; min-height: 0; }
+.linkLabel { flex: 1; min-width: 0; }
+.badge {
+  background: var(--accent); color: #fff; font-size: 10px; font-weight: 700;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.navSection {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--text-muted); padding: 16px 14px 6px;
+}

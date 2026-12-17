@@ -2,58 +2,133 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import client from '../api/client.js'
 import { SkeletonCard } from '../components/Skeleton.jsx'
+import { articleStatus, asArray, fmtDateTime, jobStatus, WEBSITE } from '../lib/helpers.js'
 import styles from './Dashboard.module.css'
 
-function useCount(url) {
-  return useQuery({
-    queryKey: [url],
-    queryFn: () => client.get(url).then(r => r.data.length),
-  })
+function num(v) {
+  const n = Number(v)
+  return Number.isFinite(n) ? n : null
 }
 
-const CARD_DEFS = [
-  { label: 'Job Listings', url: '/api/admin/jobs',         to: '/jobs'         },
-  { label: 'Articles',     url: '/api/admin/articles',     to: '/articles'     },
-  { label: 'Applications', url: '/api/admin/applications', to: '/applications' },
-]
-
-function StatCard({ label, to, value, isLoading }) {
-  if (isLoading) return <SkeletonCard />
-  return (
-    <Link to={to} className={styles.card}>
-      <span className={styles.count}>{value ?? '—'}</span>
-      <span className={styles.cardLabel}>{label}</span>
-    </Link>
-  )
+function activityText(e) {
+  if (typeof e === 'string') return e
+  const what = e.action || e.message || e.description || e.event || e.summary || 'Activity'
+  const who = e.user_name || e.actor || e.user_email || e.email || e.created_by
+  const target = e.entity_title || e.target || e.title
+  return [who, what, target].filter(Boolean).join(' · ')
 }
 
 export default function Dashboard() {
-  const jobs         = useCount('/api/admin/jobs')
-  const articles     = useCount('/api/admin/articles')
-  const applications = useCount('/api/admin/applications')
+  // Extended stats when the backend provides them; every key is optional.
+  const stats = useQuery({
+    queryKey: ['dashboard-stats'],
+    queryFn: () => client.get('/api/admin/dashboard/stats').then(r => r.data),
+    retry: false,
+    staleTime: 60_000,
+  })
+  const s = stats.data || {}
 
-  const results = [jobs, articles, applications]
+  // Fallback counts from the list endpoints (always available).
+  const jobs = useQuery({
+    queryKey: ['admin-jobs', 'live'],
+    queryFn: () => client.get('/api/admin/jobs').then(r => asArray(r.data)),
+  })
+  const articles = useQuery({
+    queryKey: ['admin-articles', 'live'],
+    queryFn: () => client.get('/api/admin/articles').then(r => asArray(r.data)),
+  })
+  const applications = useQuery({
+    queryKey: ['admin-applications', ''],
+    queryFn: () => client.get('/api/admin/applications').then(r => asArray(r.data)),
+  })
+  const enquiries = useQuery({
+    queryKey: ['admin-enquiries'],
+    queryFn: () => client.get('/api/admin/enquiries').then(r => asArray(r.data)),
+    retry: false,
+  })
+
+  const draftCount = num(s.drafts ?? s.draft_articles ?? s.drafts_count)
+    ?? (articles.data ? articles.data.filter(a => articleStatus(a) === 'draft').length : null)
+  const scheduledCount = articles.data
+    ? articles.data.filter(a => articleStatus(a) === 'scheduled').length
+      + (jobs.data ? jobs.data.filter(j => jobStatus(j) === 'scheduled').length : 0)
+    : null
+  const newApplications = num(s.new_applications)
+    ?? (applications.data ? applications.data.filter(a => a.status === 'new').length : null)
+  const newEnquiries = num(s.new_enquiries)
+    ?? (enquiries.data ? enquiries.data.filter(e => (e.status || 'new') === 'new').length : null)
+  const totalViews = num(s.total_views ?? s.views ?? s.page_views)
+  const activity = asArray(s.recent_activity ?? s.activity ?? [])
+
+  const cards = [
+    {
+      label: 'Articles', to: '/articles', loading: articles.isLoading && !stats.data,
+      value: num(s.articles ?? s.total_articles) ?? articles.data?.length,
+      note: draftCount != null ? `${draftCount} draft${draftCount === 1 ? '' : 's'}${scheduledCount ? ` · ${scheduledCount} scheduled` : ''}` : null,
+    },
+    {
+      label: 'Job Listings', to: '/jobs', loading: jobs.isLoading && !stats.data,
+      value: num(s.jobs ?? s.total_jobs) ?? jobs.data?.length,
+      note: jobs.data ? `${jobs.data.filter(j => jobStatus(j) === 'active').length} active` : null,
+    },
+    {
+      label: 'Applications', to: '/applications', loading: applications.isLoading && !stats.data,
+      value: num(s.applications ?? s.total_applications) ?? applications.data?.length,
+      badge: newApplications > 0 ? `${newApplications} new` : null,
+    },
+    {
+      label: 'Enquiries', to: '/enquiries', loading: enquiries.isLoading && !stats.data,
+      value: num(s.enquiries ?? s.total_enquiries) ?? enquiries.data?.length,
+      badge: newEnquiries > 0 ? `${newEnquiries} new` : null,
+    },
+  ]
+  if (totalViews != null) {
+    cards.push({ label: 'Total Views', to: '/articles', value: totalViews.toLocaleString('en-IN'), loading: false })
+  }
 
   return (
     <div>
-      <h1 className={styles.heading}>Dashboard</h1>
+      <div className={styles.headRow}>
+        <h1 className={styles.heading}>Dashboard</h1>
+        <a className={styles.viewBtn} href={WEBSITE} target="_blank" rel="noreferrer">View Website ↗</a>
+      </div>
+
       <div className={styles.grid}>
-        {CARD_DEFS.map((c, i) => (
-          <StatCard
-            key={c.label}
-            label={c.label}
-            to={c.to}
-            value={results[i].data}
-            isLoading={results[i].isLoading}
-          />
+        {cards.map(c => c.loading ? <SkeletonCard key={c.label} /> : (
+          <Link key={c.label} to={c.to} className={styles.card}>
+            <span className={styles.cardTop}>
+              <span className={styles.count}>{c.value ?? '—'}</span>
+              {c.badge && <span className={styles.newBadge}>{c.badge}</span>}
+            </span>
+            <span className={styles.cardLabel}>{c.label}</span>
+            {c.note && <span className={styles.cardNote}>{c.note}</span>}
+          </Link>
         ))}
       </div>
 
+      {activity.length > 0 && (
+        <>
+          <h2 className={styles.sectionTitle}>Recent Activity</h2>
+          <div className={styles.activity}>
+            {activity.slice(0, 10).map((e, i) => (
+              <div key={e.id ?? i} className={styles.activityItem}>
+                <span className={styles.activityText}>{activityText(e)}</span>
+                <span className={styles.activityWhen}>
+                  {fmtDateTime(e.created_at || e.timestamp || e.at || e.time)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       <div className={styles.links}>
-        <h2 className={styles.sub}>Quick Actions</h2>
+        <h2 className={styles.sectionTitle}>Quick Actions</h2>
         <div className={styles.btnRow}>
-          <Link to="/jobs/new"     className={styles.action}>+ New Job</Link>
           <Link to="/articles/new" className={styles.action}>+ New Article</Link>
+          <Link to="/jobs/new" className={styles.action}>+ New Job</Link>
+          <Link to="/applications" className={styles.action}>Review Applications</Link>
+          <Link to="/enquiries" className={styles.action}>Check Enquiries</Link>
         </div>
       </div>
     </div>

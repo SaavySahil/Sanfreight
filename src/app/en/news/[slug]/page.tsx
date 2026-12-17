@@ -65,6 +65,10 @@ function renderArticleHtml(article: Article, base: LegacyPageData): string {
   html = html.split(OLD_HERO_DATE).join(newHeroDate);
   html = html.split(OLD_PUBLISHED).join(newPublished);
   html = html.split(OLD_CATEGORY).join(newCategory);
+  // Hero <img> alt carried the old title; prefer the CMS image alt text.
+  html = html
+    .split(`alt="${newTitle}"`)
+    .join(`alt="${escapeHtml(article.image_alt || article.title)}"`);
 
   const infosIdx = html.indexOf('<div class="infos">');
   const bodyStartIdx = html.indexOf('<div class="partial-wysiwyg">', infosIdx);
@@ -79,9 +83,22 @@ export async function generateMetadata({ params }: PageProps) {
   const { slug } = await params;
   const article = await getArticleBySlug(slug);
   if (!article) return { title: "Article not found - Sanfreight" };
+  const title = article.meta_title || `${article.title} - Sanfreight`;
+  const description = article.meta_description || article.summary || undefined;
+  const ogImage = safeArticleImageUrl(article.og_image || article.thumbnail);
+  const images = ogImage
+    ? [{ url: ogImage, alt: article.image_alt || article.title }]
+    : undefined;
   return {
-    title: `${article.title} - Sanfreight`,
-    description: article.summary || undefined,
+    title,
+    description,
+    openGraph: { title, description, type: "article" as const, images },
+    twitter: {
+      card: "summary_large_image" as const,
+      title,
+      description,
+      images: ogImage ? [ogImage] : undefined,
+    },
   };
 }
 

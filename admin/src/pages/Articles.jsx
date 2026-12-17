@@ -6,32 +6,47 @@ import StatusBadge from '../components/StatusBadge.jsx'
 import { SkeletonRow } from '../components/Skeleton.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import { useToast } from '../context/ToastContext.jsx'
+import { asArray, articleStatus, articleUrl, fmtDate, fmtDateTime, serverError } from '../lib/helpers.js'
 import styles from './ListPage.module.css'
 
 export default function Articles() {
   const qc = useQueryClient()
   const addToast = useToast()
-  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [trashed, setTrashed] = useState(false)
+  const [confirm, setConfirm] = useState(null) // {kind: 'trash'|'permanent', item}
   const [search, setSearch] = useState('')
 
-  const { data: articles = [], isLoading } = useQuery({
-    queryKey: ['admin-articles'],
-    queryFn: () => client.get('/api/admin/articles').then(r => r.data),
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['admin-articles', trashed ? 'trashed' : 'live'],
+    queryFn: () => client.get('/api/admin/articles', { params: trashed ? { trashed: 1 } : {} })
+      .then(r => asArray(r.data)),
   })
+  const articles = data || []
 
-  const deleteMutation = useMutation({
+  const invalidate = () => {
+    qc.invalidateQueries({ queryKey: ['admin-articles'] })
+    qc.invalidateQueries({ queryKey: ['dashboard-stats'] })
+  }
+
+  const trashMutation = useMutation({
     mutationFn: id => client.delete(`/api/admin/articles/${id}`),
-    onSuccess: () => {
-      qc.invalidateQueries(['admin-articles'])
-      addToast('Article deleted', 'success')
-    },
-    onError: () => addToast('Delete failed', 'error'),
+    onSuccess: () => { invalidate(); addToast('Moved to trash. You can restore it from the Trash tab.', 'success') },
+    onError: err => addToast(serverError(err, 'Delete failed'), 'error'),
+  })
+  const restoreMutation = useMutation({
+    mutationFn: id => client.post(`/api/admin/articles/${id}/restore`),
+    onSuccess: () => { invalidate(); addToast('Article restored', 'success') },
+    onError: err => addToast(serverError(err, 'Restore failed'), 'error'),
+  })
+  const permanentMutation = useMutation({
+    mutationFn: id => client.delete(`/api/admin/articles/${id}/permanent`),
+    onSuccess: () => { invalidate(); addToast('Article deleted permanently', 'success') },
+    onError: err => addToast(serverError(err, 'Permanent delete failed'), 'error'),
   })
 
   const q = search.toLowerCase()
   const filtered = articles.filter(a =>
-    a.title?.toLowerCase().includes(q) || a.category?.toLowerCase().includes(q) || a.author?.toLowerCase().includes(q)
-  )
+    !q || a.title?.toLowerCase().includes(q) || a.category?.toLowerCase().includes(q) || a.author?.toLowerCase().includes(q))
 
   return (
     <div>
@@ -41,55 +56,92 @@ export default function Articles() {
       </div>
 
       <div className={styles.toolbar}>
-        <input
-          className={styles.search}
-          placeholder="Search articles…"
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          aria-label="Search articles"
-        />
+        <div className={styles.toggleRow} role="tablist" aria-label="Article list">
+          <button className={`${styles.toggleBtn} ${!trashed ? styles.toggleBtnActive : ''}`}
+            onClick={() => setTrashed(false)}>Articles</button>
+          <button className={`${styles.toggleBtn} ${trashed ? styles.toggleBtnActive : ''}`}
+            onClick={() => setTrashed(true)}>Trash</button>
+        </div>
+        <input className={styles.search} placeholder="Search articles…" value={search}
+          onChange={e => setSearch(e.target.value)} aria-label="Search articles" />
         {search && <span className={styles.searchCount}>{filtered.length} result{filtered.length !== 1 ? 's' : ''}</span>}
       </div>
 
+      {error && (
+        <div className={styles.errorBox}>
+          <span>{serverError(error, 'Could not load articles.')}</span>
+          <button onClick={() => refetch()}>Retry</button>
+        </div>
+      )}
+
       {isLoading ? (
         <div className={styles.table}>
-          {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={6} />)}
+          {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={5} />)}
         </div>
       ) : (
         <div className={styles.table}>
           <div className={`${styles.row} ${styles.thead}`}>
-            <span className={styles.title}>Title</span><span>Category</span><span>Author</span><span>Status</span><span>Published</span><span className={styles.actions}>Actions</span>
+            <span className={styles.title}>Title</span><span>Category</span><span>Status</span>
+            <span>{trashed ? 'Deleted' : 'Published'}</span><span className={styles.actions}>Actions</span>
           </div>
-          {filtered.map(a => (
-            <div key={a.id} className={styles.row}>
-              <span className={styles.title}>{a.title}</span>
-              <span className={styles.muted}>{a.category || '—'}</span>
-              <span className={styles.muted}>{a.author}</span>
-              <span><StatusBadge value={a.is_published ? 'published' : 'draft'} /></span>
-              <span className={styles.muted}>{a.published_at ? fmtDate(a.published_at) : '—'}</span>
-              <span className={styles.actions}>
-                <Link to={`/articles/${a.id}/edit`} className={styles.edit}>Edit</Link>
-                <button className={styles.del} onClick={() => setDeleteTarget(a)}>Delete</button>
-              </span>
-            </div>
-          ))}
-          {filtered.length === 0 && (
-            <p className={styles.empty}>{search ? 'No results found.' : 'No articles yet. Create your first one.'}</p>
+          {filtered.map(a => {
+            const status = articleStatus(a)
+            return (
+              <div key={a.id} className={styles.row}>
+                <span className={styles.title}>{a.title}</span>
+                <span className={styles.muted} data-label="Category">{a.category || '—'}</span>
+                <span><StatusBadge value={status} /></span>
+                <span className={styles.muted} data-label={trashed ? 'Deleted' : status === 'scheduled' ? 'Goes live' : 'Published'}>
+                  {trashed ? fmtDate(a.deleted_at)
+                    : status === 'scheduled' ? fmtDateTime(a.scheduled_at)
+                    : a.published_at ? fmtDate(a.published_at) : '—'}
+                </span>
+                <span className={styles.actions}>
+                  {trashed ? (
+                    <>
+                      <button className={styles.restoreBtn} disabled={restoreMutation.isPending}
+                        onClick={() => restoreMutation.mutate(a.id)}>Restore</button>
+                      <button className={styles.del} onClick={() => setConfirm({ kind: 'permanent', item: a })}>
+                        Delete Forever
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {status === 'published' && (
+                        <a className={styles.viewLink} href={articleUrl(a)} target="_blank" rel="noreferrer">View</a>
+                      )}
+                      <Link to={`/articles/${a.id}/edit`} className={styles.edit}>Edit</Link>
+                      <button className={styles.del} onClick={() => setConfirm({ kind: 'trash', item: a })}>Delete</button>
+                    </>
+                  )}
+                </span>
+              </div>
+            )
+          })}
+          {filtered.length === 0 && !error && (
+            <p className={styles.empty}>
+              {search ? 'No results found.'
+                : trashed ? 'Trash is empty. Deleted articles appear here and can be restored.'
+                : 'No articles yet. Create your first one.'}
+            </p>
           )}
         </div>
       )}
 
-      {deleteTarget && (
+      {confirm && (
         <ConfirmModal
-          message={`Delete "${deleteTarget.title}"?`}
-          onConfirm={() => { deleteMutation.mutate(deleteTarget.id); setDeleteTarget(null) }}
-          onCancel={() => setDeleteTarget(null)}
+          message={confirm.kind === 'permanent'
+            ? `Permanently delete "${confirm.item.title}"? This cannot be undone.`
+            : `Move "${confirm.item.title}" to trash? You can restore it later.`}
+          confirmLabel={confirm.kind === 'permanent' ? 'Delete Forever' : 'Move to Trash'}
+          onConfirm={() => {
+            if (confirm.kind === 'permanent') permanentMutation.mutate(confirm.item.id)
+            else trashMutation.mutate(confirm.item.id)
+            setConfirm(null)
+          }}
+          onCancel={() => setConfirm(null)}
         />
       )}
     </div>
   )
-}
-
-function fmtDate(iso) {
-  return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 }

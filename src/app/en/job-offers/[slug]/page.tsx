@@ -6,7 +6,7 @@ import { getJobBySlug, type Job } from "@/lib/api";
 import PageTransition from "@/components/PageTransition";
 import { withSolutionsNav } from "@/lib/solutionsNavMarkup";
 import teamMembers from "@/app/teamMembers.json";
-import { escapeHtml, removeEmbeddedScripts, splitBullets } from "@/lib/legacyRender";
+import { escapeHtml, removeEmbeddedScripts, safeArticleImageUrl, splitBullets } from "@/lib/legacyRender";
 
 export const revalidate = 10;
 
@@ -144,9 +144,23 @@ export async function generateMetadata({ params }: PageProps) {
   const { slug } = await params;
   const job = await getJobBySlug(slug);
   if (job) {
+    const title = job.meta_title || `${job.title} - Sanfreight`;
+    const description =
+      job.meta_description || job.description?.slice(0, 200) || undefined;
+    const ogImage = safeArticleImageUrl(job.og_image || job.thumbnail);
+    const images = ogImage
+      ? [{ url: ogImage, alt: job.image_alt || job.title }]
+      : undefined;
     return {
-      title: `${job.title} - Sanfreight`,
-      description: job.description?.slice(0, 200) || undefined,
+      title,
+      description,
+      openGraph: { title, description, type: "website" as const, images },
+      twitter: {
+        card: "summary_large_image" as const,
+        title,
+        description,
+        images: ogImage ? [ogImage] : undefined,
+      },
     };
   }
   const legacy = getLegacyJobPage(slug);
@@ -164,6 +178,8 @@ export default async function JobDetailPage({ params }: PageProps) {
     return (
       <>
         <PageTransition bodyClass={base.bodyClass} teamMembers={teamMembers} />
+        {/* Read by CmsForms so ApplyPopin posts this job's id to the CMS. */}
+        <div data-cms-job-id={job.id} hidden />
         <div suppressHydrationWarning={true} dangerouslySetInnerHTML={{ __html: removeEmbeddedScripts(withSolutionsNav(finalHtml)) }} />
         <Script src="/js/email-decode.min.js" strategy="afterInteractive" />
         <Script src="/js/app-16e2282a.js" strategy="afterInteractive" />

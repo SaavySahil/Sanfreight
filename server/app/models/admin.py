@@ -10,7 +10,11 @@ class AdminUser(db.Model):
     id = db.Column(db.String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     email = db.Column(db.String(255), unique=True, nullable=False)
     password_hash = db.Column(db.String(255), nullable=False)
+    name = db.Column(db.String(255))
+    role = db.Column(db.String(20), default='admin', nullable=False)
+    is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     def set_password(self, password):
         self.password_hash = bcrypt.hashpw(
@@ -19,6 +23,8 @@ class AdminUser(db.Model):
         ).decode('utf-8')
 
     def check_password(self, password):
+        if not password or not self.password_hash:
+            return False
         return bcrypt.checkpw(
             password.encode('utf-8'),
             self.password_hash.encode('utf-8')
@@ -26,7 +32,9 @@ class AdminUser(db.Model):
 
     def to_dict(self):
         return {
-            'id': self.id,
-            'email': self.email,
-            'created_at': self.created_at.isoformat()
+            'id': self.id, 'email': self.email, 'name': self.name,
+            'role': self.role or 'admin',
+            'is_active': True if self.is_active is None else bool(self.is_active),
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if getattr(self,'updated_at',None) else None,
         }

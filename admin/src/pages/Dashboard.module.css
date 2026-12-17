@@ -105,3 +105,29 @@
     text-align: center;
   }
 }
+
+.headRow { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+.headRow .heading { margin-bottom: 0; }
+.viewBtn {
+  background: var(--surface); border: 1px solid var(--border); color: var(--primary);
+  padding: 10px 18px; border-radius: var(--radius); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.viewBtn:hover { border-color: var(--primary); }
+.cardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.newBadge {
+  background: var(--accent); color: #fff; font-size: 11px; font-weight: 700;
+  padding: 3px 10px; border-radius: 12px; white-space: nowrap;
+}
+.cardNote { font-size: 12px; color: var(--text-muted); }
+.grid { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); margin-bottom: 36px; }
+.activity { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 24px; margin-bottom: 36px; }
+.activityItem { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.activityItem:last-child { border-bottom: none; }
+.activityText { font-size: 13px; overflow-wrap: anywhere; }
+.activityWhen { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+.sectionTitle { font-size: 15px; font-weight: 700; color: var(--primary); margin-bottom: 14px; }
+@media (max-width: 640px) {
+  .headRow { flex-direction: column; align-items: stretch; }
+  .viewBtn { text-align: center; }
+  .activity { padding: 4px 16px; }
+}

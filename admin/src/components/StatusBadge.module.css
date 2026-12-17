@@ -20,3 +20,5 @@
 .inactive  { background: var(--accent-dim); color: var(--accent); border-color: rgba(198,40,40,0.2); }
 
 .default   { background: var(--surface2); color: var(--text-muted); }
+
+.scheduled { background: rgba(180,83,9,0.10); color: var(--warning); border-color: rgba(180,83,9,0.25); }

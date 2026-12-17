@@ -67,3 +67,25 @@ similar all work. You'll need:
 
 None of this infrastructure (database, hosting service, DNS) is
 provisioned yet — the code is ready to point at it once it exists.
+
+## CMS upgrade (17 Dec 2026, backend)
+
+Additive only: startup creates new tables (`enquiry`, `revision`, `audit_log`,
+`page_view`) and `ALTER TABLE ADD COLUMN`s missing columns on
+`article`/`job`/`admin_user`/`job_application`. Existing rows/API shapes keep
+working; new fields are extra keys.
+
+Optional env for application/enquiry email alerts (log-only when unset):
+`SMTP_HOST`, `SMTP_PORT` (587), `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM`,
+`SMTP_TLS` (true), `APPLICATION_ALERT_EMAIL` / `ALERT_EMAIL` /
+`ENQUIRY_ALERT_EMAIL`.
+
+Key new endpoints: `GET /api/admin/articles/<id>` + `/api/admin/jobs/<id>`
+(full record), trash/restore/permanent + revisions for both,
+`POST /api/auth/change-password`, `GET /api/admin/stats`,
+`POST /api/enquiries` + admin inbox, `POST /api/track`,
+`GET /api/admin/media`, `GET/POST/PATCH/DELETE /api/admin/users` (admin only),
+`GET /api/admin/audit-log` (admin only),
+`GET /api/admin/applications/export.csv`. Public forms accept a hidden
+`website_hp` honeypot field (must stay empty). Errors are JSON
+`{"error": "...", "message": "..."}`.

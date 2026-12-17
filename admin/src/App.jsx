@@ -8,6 +8,12 @@ import JobForm from './pages/JobForm.jsx'
 import Applications from './pages/Applications.jsx'
 import Articles from './pages/Articles.jsx'
 import ArticleForm from './pages/ArticleForm.jsx'
+import Content from './pages/Content.jsx'
+import Enquiries from './pages/Enquiries.jsx'
+import Media from './pages/Media.jsx'
+import Users from './pages/Users.jsx'
+import AuditLog from './pages/AuditLog.jsx'
+import ChangePassword from './pages/ChangePassword.jsx'
 
 function PrivateRoute({ children }) {
   const { token } = useAuth()
@@ -20,14 +26,7 @@ export default function App() {
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<Login />} />
-          <Route
-            path="/"
-            element={
-              <PrivateRoute>
-                <Layout />
-              </PrivateRoute>
-            }
-          >
+          <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="jobs" element={<Jobs />} />
@@ -37,6 +36,12 @@ export default function App() {
             <Route path="articles" element={<Articles />} />
             <Route path="articles/new" element={<ArticleForm />} />
             <Route path="articles/:id/edit" element={<ArticleForm />} />
+            <Route path="enquiries" element={<Enquiries />} />
+            <Route path="content" element={<Content />} />
+            <Route path="media" element={<Media />} />
+            <Route path="users" element={<Users />} />
+            <Route path="audit-log" element={<AuditLog />} />
+            <Route path="change-password" element={<ChangePassword />} />
           </Route>
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>

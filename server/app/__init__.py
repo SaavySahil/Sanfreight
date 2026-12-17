@@ -53,6 +53,21 @@ def create_app(config_name=None):
                 return resp
 
     @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault('X-Frame-Options', 'DENY')
+        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+        response.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+        response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+        # Permissive enough for the admin SPA + API + uploaded images
+        response.headers.setdefault('Content-Security-Policy',
+            "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+            "style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https:; "
+            "font-src 'self' data: https:; connect-src 'self' https:; "
+            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'")
+        return response
+
+    @app.after_request
     def add_cors_headers(response):
         origin = request.headers.get('Origin', '')
         if _is_allowed_origin(origin):
@@ -67,12 +82,24 @@ def create_app(config_name=None):
     from .routes.applications import applications_bp
     from .routes.content import content_bp
     from .routes.articles import articles_bp
+    from .routes.admin_extra import extra_bp
 
     app.register_blueprint(auth_bp, url_prefix='/api/auth')
     app.register_blueprint(jobs_bp, url_prefix='/api')
     app.register_blueprint(applications_bp, url_prefix='/api')
     app.register_blueprint(content_bp, url_prefix='/api')
     app.register_blueprint(articles_bp, url_prefix='/api')
+    app.register_blueprint(extra_bp, url_prefix='/api')
+
+    @app.errorhandler(404)
+    def _404(e):
+        from flask import jsonify
+        return jsonify({'error': 'Not found', 'message': 'Not found'}), 404
+
+    @app.errorhandler(413)
+    def _413(e):
+        from flask import jsonify
+        return jsonify({'error': 'File too large', 'message': 'File too large'}), 413
 
     # Serve uploaded files
     from flask import send_from_directory
@@ -92,8 +119,9 @@ def create_app(config_name=None):
     def _init_db():
         for attempt in range(3):
             try:
+                from . import models  # noqa: F401  (register all tables)
                 db.create_all()
-                _ensure_application_status_column()
+                _ensure_columns()
                 _seed_defaults()
                 app.logger.info('DB initialized successfully')
                 return
@@ -109,26 +137,46 @@ def create_app(config_name=None):
     return app
 
 
-def _ensure_application_status_column():
-    """
-    job_application was already deployed (and possibly populated) before the
-    status column existed on this model. db.create_all() only creates
-    missing tables — it never alters existing ones — so this patches
-    already-live databases the same way a migration would, without needing
-    a full Flask-Migrate/Alembic setup for one additive column.
-    """
-    from sqlalchemy import inspect, text
+_ADDITIVE_COLUMNS = {
+    'job_application': {'status': "VARCHAR(20) DEFAULT 'new'", 'notes': 'TEXT'},
+    'article': {'meta_title': 'VARCHAR(255)', 'meta_description': 'VARCHAR(500)',
+                'og_image': 'VARCHAR(500)', 'image_alt': 'VARCHAR(255)',
+                'deleted_at': 'DATETIME', 'scheduled_at': 'DATETIME'},
+    'job': {'meta_title': 'VARCHAR(255)', 'meta_description': 'VARCHAR(500)',
+            'og_image': 'VARCHAR(500)', 'image_alt': 'VARCHAR(255)',
+            'deleted_at': 'DATETIME', 'scheduled_at': 'DATETIME'},
+    'admin_user': {'name': 'VARCHAR(255)', "role": "VARCHAR(20) DEFAULT 'admin'",
+                   'is_active': 'BOOLEAN DEFAULT 1', 'updated_at': 'DATETIME'},
+}
 
+
+def _ensure_columns():
+    """Additive migration on startup: ALTER TABLE ADD COLUMN for any missing
+    column (SQLite + Postgres), new tables come from db.create_all().
+    Existing rows keep working; no column is ever dropped or renamed."""
+    from sqlalchemy import inspect, text
     inspector = inspect(db.engine)
-    if 'job_application' not in inspector.get_table_names():
-        return
-    columns = [c['name'] for c in inspector.get_columns('job_application')]
-    if 'status' in columns:
-        return
+    tables = inspector.get_table_names()
+    is_pg = db.engine.dialect.name == 'postgresql'
     with db.engine.begin() as conn:
-        conn.execute(text(
-            "ALTER TABLE job_application ADD COLUMN status VARCHAR(20) DEFAULT 'new' NOT NULL"
-        ))
+        for table, cols in _ADDITIVE_COLUMNS.items():
+            if table not in tables:
+                continue
+            existing = {c['name'] for c in inspector.get_columns(table)}
+            for col, ddl in cols.items():
+                if col in existing:
+                    continue
+                d = ddl.replace('DATETIME', 'TIMESTAMP') if is_pg else ddl
+                if is_pg:
+                    d = d.replace('BOOLEAN DEFAULT 1', 'BOOLEAN DEFAULT TRUE')
+                conn.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{col}" {d}'))
+        # Backfill roles/active for pre-existing admins
+        if 'admin_user' in tables:
+            conn.execute(text("UPDATE admin_user SET role='admin' WHERE role IS NULL OR role=''"))
+            if is_pg:
+                conn.execute(text("UPDATE admin_user SET is_active=TRUE WHERE is_active IS NULL"))
+            else:
+                conn.execute(text("UPDATE admin_user SET is_active=1 WHERE is_active IS NULL"))
 
 
 def _seed_defaults():
@@ -136,7 +184,7 @@ def _seed_defaults():
     from .models.content import ContentField
 
     if AdminUser.query.count() == 0:
-        admin = AdminUser(email='admin@sanfreight.com')
+        admin = AdminUser(email='admin@sanfreight.com', name='Admin', role='admin', is_active=True)
         admin.set_password('Admin@123')
         db.session.add(admin)
 

@@ -23,6 +23,12 @@ class Job(db.Model):
     description = db.Column(db.Text)
     requirements = db.Column(db.Text)
     is_active = db.Column(db.Boolean, default=True)
+    meta_title = db.Column(db.String(255))
+    meta_description = db.Column(db.String(500))
+    og_image = db.Column(db.String(500))
+    image_alt = db.Column(db.String(255))
+    deleted_at = db.Column(db.DateTime, nullable=True)
+    scheduled_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -43,6 +49,13 @@ class Job(db.Model):
             counter += 1
         return slug
 
+    @property
+    def status(self):
+        if getattr(self, 'deleted_at', None): return 'trashed'
+        if self.is_active and getattr(self, 'scheduled_at', None) and self.scheduled_at > datetime.utcnow():
+            return 'scheduled'
+        return 'active' if self.is_active else 'inactive'
+
     def to_dict(self):
         return {
             'id': self.id,
@@ -54,6 +67,11 @@ class Job(db.Model):
             'description': self.description,
             'requirements': self.requirements,
             'is_active': self.is_active,
-            'created_at': self.created_at.isoformat(),
-            'updated_at': self.updated_at.isoformat(),
+            'meta_title': self.meta_title, 'meta_description': self.meta_description,
+            'og_image': self.og_image, 'image_alt': self.image_alt,
+            'deleted_at': self.deleted_at.isoformat() if getattr(self,'deleted_at',None) else None,
+            'scheduled_at': self.scheduled_at.isoformat() if getattr(self,'scheduled_at',None) else None,
+            'status': self.status,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
         }

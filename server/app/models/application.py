@@ -18,6 +18,7 @@ class JobApplication(db.Model):
         db.Enum('new', 'reviewed', 'shortlisted', 'rejected', name='application_status', native_enum=False),
         default='new', nullable=False,
     )
+    notes = db.Column(db.Text)
     applied_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     def to_dict(self):
@@ -32,8 +33,8 @@ class JobApplication(db.Model):
             'email': self.email,
             'phone': self.phone,
             'cover_note': self.cover_note,
-            'status': self.status,
-            'applied_at': self.applied_at.isoformat(),
+            'status': self.status, 'notes': getattr(self,'notes',None),
+            'applied_at': self.applied_at.isoformat() if self.applied_at else None,
             'has_resume': bool(self.resume_path),
             'resume_ext': resume_ext,
         }

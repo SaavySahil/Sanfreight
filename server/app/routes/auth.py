@@ -3,66 +3,64 @@ from datetime import datetime, timedelta
 from flask import Blueprint, request, jsonify, current_app
 from ..models.admin import AdminUser
 from ..extensions import db
+from ..utils.auth_middleware import token_required, admin_required
+from ..utils.helpers import err, rate_check, rate_record, rate_clear, client_ip, record_audit
 
 auth_bp = Blueprint('auth', __name__)
 
-
 @auth_bp.route('/login', methods=['POST'])
 def login():
-    data = request.get_json()
-    if not data or not data.get('email') or not data.get('password'):
-        return jsonify({'error': 'Email and password required'}), 400
-
-    try:
-        user = AdminUser.query.filter_by(email=data['email']).first()
-    except Exception as e:
-        current_app.logger.error(f'DB error on login query: {e}')
-        # Tables may not exist — create them and seed admin, then retry
-        try:
-            db.create_all()
-            if AdminUser.query.count() == 0:
-                admin = AdminUser(email='admin@sanfreight.com')
-                admin.set_password('Admin@123')
-                db.session.add(admin)
-                db.session.commit()
-            user = AdminUser.query.filter_by(email=data['email']).first()
-        except Exception as e2:
-            current_app.logger.error(f'DB recovery failed: {e2}')
-            return jsonify({'error': 'Database unavailable', 'detail': str(e2)}), 503
-
-    if not user or not user.check_password(data['password']):
-        return jsonify({'error': 'Invalid credentials'}), 401
-
+    data = request.get_json(silent=True) or {}
+    email = str(data.get('email') or '').strip().lower()
+    password = data.get('password') or ''
+    if not email or not password:
+        return err('Email and password required')
+    key = f"login:{client_ip()}:{email}"
+    if rate_check(key, 5, 900):
+        return err('Too many failed login attempts. Try again in 15 minutes.', 429)
+    user = AdminUser.query.filter(db.func.lower(AdminUser.email) == email).first()
+    if not user or getattr(user, 'is_active', True) is False or not user.check_password(password):
+        rate_record(key, 900)
+        if rate_check(key, 5, 900):
+            return err('Too many failed login attempts. Try again in 15 minutes.', 429)
+        return err('Invalid credentials', 401)
+    rate_clear(key)
     expiry = datetime.utcnow() + timedelta(hours=current_app.config['JWT_EXPIRY_HOURS'])
-    token = jwt.encode(
-        {'user_id': user.id, 'exp': expiry},
-        current_app.config['SECRET_KEY'],
-        algorithm='HS256'
-    )
-
+    token = jwt.encode({'user_id': user.id, 'email': user.email, 'role': user.role or 'admin', 'exp': expiry},
+                       current_app.config['SECRET_KEY'], algorithm='HS256')
+    record_audit(user, 'auth.login', 'user', user.id); db.session.commit()
     return jsonify({'token': token, 'user': user.to_dict()})
 
+@auth_bp.route('/me', methods=['GET'])
+@token_required
+def me(current_user):
+    return jsonify({'user': current_user.to_dict()})
+
+@auth_bp.route('/change-password', methods=['POST'])
+@token_required
+def change_password(current_user):
+    data = request.get_json(silent=True) or {}
+    current = data.get('current_password') or ''
+    new = data.get('new_password') or ''
+    if not current_user.check_password(current):
+        return err('Current password is incorrect', 400)
+    if len(new) < 10:
+        return err('New password must be at least 10 characters')
+    if new == current:
+        return err('New password must be different from current password')
+    current_user.set_password(new)
+    record_audit(current_user, 'auth.change_password', 'user', current_user.id)
+    db.session.commit()
+    return jsonify({'message': 'Password changed successfully'})
 
 @auth_bp.route('/db-status', methods=['GET'])
-def db_status():
-    """Diagnostic endpoint — shows DB state without exposing secrets."""
+@admin_required
+def db_status(current_user):
     info = {}
     try:
-        db.session.execute(db.text('SELECT 1'))
-        info['db_connection'] = 'ok'
+        db.session.execute(db.text('SELECT 1')); info['db_connection'] = 'ok'
     except Exception as e:
-        info['db_connection'] = f'ERROR: {e}'
-
-    try:
-        count = AdminUser.query.count()
-        info['admin_users'] = count
-    except Exception as e:
-        info['admin_users'] = f'ERROR: {e}'
-
-    db_url = current_app.config.get('SQLALCHEMY_DATABASE_URI', '')
-    # Only show the scheme+host, not the password
-    if db_url:
-        from urllib.parse import urlparse
-        parsed = urlparse(db_url)
-        info['db_host'] = f'{parsed.scheme}://{parsed.hostname}/{parsed.path.lstrip("/")}'
+        info['db_connection'] = 'error'
+    try: info['admin_users'] = AdminUser.query.count()
+    except Exception: info['admin_users'] = 'error'
     return jsonify(info)
