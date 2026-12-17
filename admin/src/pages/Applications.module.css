@@ -261,3 +261,20 @@
 @media (max-width: 640px) {
   .table td:nth-child(2), .table td:nth-child(3) { display: block; }
 }
+
+/* Enterprise redesign */
+.heading { font-size: 19px; font-weight: 700; color: var(--text); }
+.filterRow { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; box-shadow: var(--shadow-sm); }
+.filterBtn { border-radius: 20px; padding: 7px 14px; }
+.toolbarRow { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 14px; box-shadow: var(--shadow-sm); }
+.searchInput { height: 40px; border-radius: 10px; background: var(--surface2); padding: 0 14px; }
+.searchInput:focus { background: #fff; box-shadow: var(--ring); outline: none; border-color: var(--primary); }
+.exportBtn { border-radius: 10px; padding: 10px 16px; box-shadow: var(--shadow-sm); }
+.tableWrap { border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); border: 1px solid var(--border); background: var(--surface); overflow: hidden; }
+.table th { background: var(--surface2); }
+.table tbody tr { transition: background .12s; }
+.table tbody tr:hover { background: #FAFAFD; }
+.viewBtn, .delRowBtn { border-radius: 8px; padding: 7px 13px; }
+.overlay { background: rgba(16,16,46,.55); backdrop-filter: blur(3px); }
+.modal { border-radius: 16px; box-shadow: var(--shadow-lg); }
+.empty { border-radius: var(--radius-lg); padding: 56px 24px; }

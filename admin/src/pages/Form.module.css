@@ -216,3 +216,36 @@
   .formActions > * { width: 100%; text-align: center; padding: 12px; }
   .btnRow > * { flex: 1; text-align: center; padding: 12px; }
 }
+
+/* Enterprise redesign: editor */
+.shell { max-width: 1060px; }
+.heading { font-size: 19px; font-weight: 700; color: var(--text); }
+.form {
+  border-radius: var(--radius-lg); padding: 30px; max-width: none; gap: 22px;
+  box-shadow: var(--shadow-sm);
+}
+.label { font-size: 12.5px; font-weight: 600; color: var(--text-2); text-transform: none; letter-spacing: 0; }
+.input, .textarea { background: #fff; padding: 11px 14px; border-radius: 10px; min-height: 44px; }
+.input:focus, .textarea:focus { box-shadow: var(--ring); }
+.sectionTitle {
+  font-size: 14px; color: var(--text); border-top: none; padding: 18px 0 0; margin-top: 6px;
+  display: flex; align-items: center; gap: 10px;
+}
+.sectionTitle::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.formActions {
+  position: sticky; bottom: 0; z-index: 50; margin: 8px -30px -30px; padding: 16px 30px;
+  background: rgba(255,255,255,.92); backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border); border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  align-items: center;
+}
+.save { padding: 11px 30px; border-radius: 10px; letter-spacing: 0; text-transform: none; font-size: 13.5px; box-shadow: 0 4px 12px -4px rgba(35,35,95,.5); }
+.cancel { padding: 11px 22px; border-radius: 10px; }
+.viewBtn { padding: 9px 16px; border-radius: 10px; font-size: 12.5px; box-shadow: var(--shadow-sm); }
+.preview { border-radius: var(--radius-lg); padding: 34px; box-shadow: var(--shadow-sm); }
+.previewToggle { padding: 7px 15px; }
+.notice, .errorBox { border-radius: 12px; }
+.thumb { width: 200px; height: 120px; border-radius: 12px; }
+@media (max-width: 640px) {
+  .form { padding: 20px 16px; }
+  .formActions { margin: 8px -16px -20px; padding: 14px 16px; }
+}

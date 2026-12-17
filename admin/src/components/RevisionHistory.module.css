@@ -19,3 +19,8 @@
 }
 .restore:hover:not(:disabled) { background: var(--primary-dim); }
 .restore:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Enterprise redesign */
+.wrap { border-radius: 12px; }
+.item { border-radius: 10px; }
+.restore { border-radius: 8px; font-weight: 600; }

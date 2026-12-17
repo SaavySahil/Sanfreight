@@ -44,3 +44,6 @@
   from { transform: translateX(30px); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
 }
+
+/* Enterprise redesign */
+.toast { border-radius: 12px; box-shadow: var(--shadow-lg); padding: 14px 18px; font-weight: 500; }
