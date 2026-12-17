@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client from '../api/client.js'
 import StatusBadge from '../components/StatusBadge.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import UserForm from './UserForm.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { asArray, fmtDate, serverError } from '../lib/helpers.js'
@@ -11,11 +11,11 @@ import list from './ListPage.module.css'
 import styles from './Admin.module.css'
 
 export default function Users() {
-  const navigate = useNavigate()
   const qc = useQueryClient()
   const addToast = useToast()
   const { user: me } = useAuth()
   const [deleteTarget, setDeleteTarget] = useState(null)
+  const [drawer, setDrawer] = useState(null) // null | {user: object|null}
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['admin-users'],
@@ -39,7 +39,7 @@ export default function Users() {
     <div>
       <div className={styles.headRow}>
         <h1 className={styles.heading}>Users</h1>
-        <button className={styles.addBtn} onClick={() => navigate('/users/new')}>+ Add User</button>
+        <button className={styles.addBtn} onClick={() => setDrawer({ user: null })}>+ Add User</button>
       </div>
 
       {error && (
@@ -63,7 +63,7 @@ export default function Users() {
               <span><StatusBadge value={u.is_active === false ? 'inactive' : 'active'} /></span>
               <span className={list.muted} data-label="Added">{fmtDate(u.created_at)}</span>
               <span className={list.actions}>
-                <button className={list.edit} onClick={() => navigate(`/users/${u.id}/edit`)}>Edit</button>
+                <button className={list.edit} onClick={() => setDrawer({ user: u })}>Edit</button>
                 {!isSelf(u) && (
                   <button className={list.del} onClick={() => setDeleteTarget(u)}>Delete</button>
                 )}
@@ -73,6 +73,8 @@ export default function Users() {
           {users.length === 0 && !error && <p className={list.empty}>No users yet.</p>}
         </div>
       )}
+
+      {drawer && <UserForm user={drawer.user} onClose={() => setDrawer(null)} />}
 
       {deleteTarget && (
         <ConfirmModal

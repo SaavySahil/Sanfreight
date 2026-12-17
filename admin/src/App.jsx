@@ -10,7 +10,6 @@ import Articles from './pages/Articles.jsx'
 import ArticleForm from './pages/ArticleForm.jsx'
 import Enquiries from './pages/Enquiries.jsx'
 import Users from './pages/Users.jsx'
-import UserForm from './pages/UserForm.jsx'
 import AuditLog from './pages/AuditLog.jsx'
 import ChangePassword from './pages/ChangePassword.jsx'
 
@@ -37,8 +36,8 @@ export default function App() {
             <Route path="articles/:id/edit" element={<ArticleForm />} />
             <Route path="enquiries" element={<Enquiries />} />
             <Route path="users" element={<Users />} />
-            <Route path="users/new" element={<UserForm />} />
-            <Route path="users/:id/edit" element={<UserForm />} />
+            <Route path="users/new" element={<Navigate to="/users" replace />} />
+            <Route path="users/:id/edit" element={<Navigate to="/users" replace />} />
             <Route path="audit-log" element={<AuditLog />} />
             <Route path="change-password" element={<ChangePassword />} />
           </Route>
