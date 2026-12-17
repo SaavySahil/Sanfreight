@@ -53,3 +53,11 @@
 }
 .editor a { color: var(--primary); text-decoration: underline; }
 .editor img { max-width: 100%; height: auto; border-radius: 6px; }
+
+/* Clean UI polish: same design, finer finish. */
+.wrap{background:#fff}
+.wrap:focus-within{box-shadow:0 0 0 3px var(--primary-dim)}
+.toolbar{position:sticky;top:0;z-index:5;padding:7px 8px}
+.tool{min-height:34px;padding:6px 10px}
+.editor{min-height:180px;padding:16px 18px}
+@media(max-width:640px){.tool{min-height:40px;padding:8px 11px}.editor{padding:14px}}

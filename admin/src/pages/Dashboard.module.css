@@ -131,3 +131,31 @@
   .viewBtn { text-align: center; }
   .activity { padding: 4px 16px; }
 }
+
+/* Clean UI polish: same design, finer finish. */
+.grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px;margin-bottom:28px}
+.card{padding:24px;min-height:132px;box-shadow:0 1px 2px rgba(30,41,59,.03)}
+.card:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(35,35,95,.07)}
+.count{font-size:40px;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.cardNote{margin-top:auto}
+.panels{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-bottom:28px;align-items:start}
+.panel{min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px;box-shadow:0 1px 2px rgba(30,41,59,.03)}
+.panelHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.panelHead .sectionTitle{margin-bottom:0}
+.panelLink{font-size:12px;font-weight:600;color:var(--primary);white-space:nowrap}
+.panelLink:hover{text-decoration:underline}
+.panelRow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--surface2);min-width:0}
+.panelRow:last-child{border-bottom:none;padding-bottom:2px}
+.panelRowMain{flex:1;min-width:0;overflow:hidden}
+.panelRowTitle{display:block;font-size:13px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+a.panelRowTitle:hover{color:var(--primary)}
+.panelRowSub{display:block;font-size:12px;color:var(--text-muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statusText{font-size:10px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--text-muted);white-space:nowrap}
+.attentionCount{font-size:18px;font-weight:700;color:var(--primary);font-variant-numeric:tabular-nums;min-width:28px;text-align:right}
+.panelEmpty{font-size:13px;color:var(--text-muted);padding:10px 0 4px;line-height:1.6}
+.activity{margin-bottom:28px}
+.action{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.viewBtn{min-height:40px;display:inline-flex;align-items:center}
+@media(max-width:900px){.panels{grid-template-columns:1fr}}
+@media(max-width:640px){.grid{grid-template-columns:1fr 1fr;gap:12px}.card{padding:18px;min-height:118px}.count{font-size:34px}.panel{padding:18px}.btnRow{display:grid;grid-template-columns:1fr 1fr}.action{padding:12px 10px;text-align:center}}
+@media(max-width:380px){.grid{grid-template-columns:1fr}.btnRow{grid-template-columns:1fr}}

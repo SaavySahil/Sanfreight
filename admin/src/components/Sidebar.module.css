@@ -117,3 +117,10 @@
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em;
   color: var(--text-muted); padding: 16px 14px 6px;
 }
+
+/* Clean UI polish: same design, finer finish. */
+.brand{margin-bottom:28px}
+.link{min-height:42px;padding:10px 14px}
+.logout{min-height:40px}
+.userEmail{line-height:1.45}
+@media(max-width:768px){.closeBtn{min-width:44px;min-height:44px}}

@@ -58,3 +58,9 @@
 }
 
 .confirm:hover { opacity: 0.9; }
+
+/* Clean UI polish: same design, finer finish. */
+.overlay{padding:16px}
+.modal{width:min(400px,100%);padding:28px}
+.cancel,.confirm{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:480px){.actions{flex-direction:column-reverse}.actions>*{width:100%}}

@@ -57,3 +57,12 @@ input, textarea, select { font-family: inherit; font-size: 14px; }
 ::-webkit-scrollbar-track { background: var(--bg); }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #bbb; }
+
+/* Clean UI polish: same design, finer finish. */
+::selection{background:rgba(35,35,95,.16)}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px;border-radius:4px}
+input::placeholder,textarea::placeholder{color:#94A3B8}
+button{-webkit-tap-highlight-color:transparent}
+button:active:not(:disabled){transform:translateY(1px)}
+@media (max-width:640px){input,textarea,select{font-size:16px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

@@ -122,3 +122,9 @@
     padding: 24px 16px;
   }
 }
+
+/* Clean UI polish: same design, finer finish. */
+.main{padding:36px 40px 48px}
+.menuToggle{min-width:44px;min-height:44px;margin-right:8px;border-radius:8px}
+.menuToggle:hover{background:var(--sidebar-hover)}
+@media(max-width:768px){.main{padding:24px 16px calc(32px + env(safe-area-inset-bottom))}.mobileHeader{padding:0 12px}}

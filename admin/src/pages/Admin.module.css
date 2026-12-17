@@ -93,3 +93,16 @@
   .btnRow > * { flex: 1; text-align: center; padding: 12px; }
   .modal { padding: 18px; }
 }
+
+/* Clean UI polish: same design, finer finish. */
+.heading{font-size:22px}
+.addBtn,.secondaryBtn{min-height:40px;display:inline-flex;align-items:center;justify-content:center}
+.search{min-height:42px}
+.search:focus{box-shadow:0 0 0 3px var(--primary-dim)}
+.filterBtn{min-height:38px}
+.input{background:#fff;min-height:44px}
+.input:focus{box-shadow:0 0 0 3px var(--primary-dim)}
+.save,.cancel{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.card{box-shadow:0 1px 2px rgba(30,41,59,.03)}
+.contactBtn{min-height:40px;display:inline-flex;align-items:center}
+.closeBtn{min-width:40px;min-height:40px}

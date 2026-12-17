@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import client from '../api/client.js'
 import { SkeletonCard } from '../components/Skeleton.jsx'
-import { articleStatus, asArray, fmtDateTime, jobStatus, WEBSITE } from '../lib/helpers.js'
+import { articleStatus, asArray, fmtDate, fmtDateTime, jobStatus, WEBSITE } from '../lib/helpers.js'
 import styles from './Dashboard.module.css'
 
 function num(v) {
@@ -104,6 +104,48 @@ export default function Dashboard() {
             {c.note && <span className={styles.cardNote}>{c.note}</span>}
           </Link>
         ))}
+      </div>
+
+      <div className={styles.panels}>
+        <section className={styles.panel} aria-label="Recent articles">
+          <div className={styles.panelHead}>
+            <h2 className={styles.sectionTitle}>Recent Articles</h2>
+            <Link className={styles.panelLink} to="/articles">View all</Link>
+          </div>
+          {(articles.data || []).slice(0, 4).map(a => (
+            <div className={styles.panelRow} key={a.id}>
+              <span className={styles.panelRowMain}>
+                <Link className={styles.panelRowTitle} to={`/articles/${a.id}/edit`}>{a.title}</Link>
+                <span className={styles.panelRowSub}>{fmtDate(a.published_at || a.created_at)}{a.category ? ` · ${a.category}` : ''}</span>
+              </span>
+              <span className={styles.statusText}>{articleStatus(a)}</span>
+            </div>
+          ))}
+          {articles.data && articles.data.length === 0 && <p className={styles.panelEmpty}>No articles yet. Create the first one from Quick Actions.</p>}
+        </section>
+
+        <section className={styles.panel} aria-label="Needs attention">
+          <div className={styles.panelHead}>
+            <h2 className={styles.sectionTitle}>Needs Attention</h2>
+          </div>
+          {[
+            { label: 'New applications', sub: 'Waiting for review', count: newApplications, to: '/applications' },
+            { label: 'New enquiries', sub: 'Waiting for a reply', count: newEnquiries, to: '/enquiries' },
+            { label: 'Draft articles', sub: 'Not published yet', count: draftCount, to: '/articles' },
+            { label: 'Scheduled items', sub: 'Set to publish later', count: scheduledCount, to: '/articles' },
+          ].filter(i => i.count > 0).map(i => (
+            <div className={styles.panelRow} key={i.label}>
+              <span className={styles.panelRowMain}>
+                <Link className={styles.panelRowTitle} to={i.to}>{i.label}</Link>
+                <span className={styles.panelRowSub}>{i.sub}</span>
+              </span>
+              <span className={styles.attentionCount}>{i.count}</span>
+            </div>
+          ))}
+          {![newApplications, newEnquiries, draftCount, scheduledCount].some(c => c > 0) && (
+            <p className={styles.panelEmpty}>All caught up. Nothing new is waiting for review.</p>
+          )}
+        </section>
       </div>
 
       {activity.length > 0 && (

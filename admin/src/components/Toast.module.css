@@ -44,3 +44,8 @@
   from { transform: translateX(30px); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
 }
+
+/* Clean UI polish: same design, finer finish. */
+.toast{max-width:min(420px,calc(100vw - 32px));line-height:1.5;border:1px solid var(--border)}
+.close{min-width:36px;min-height:36px}
+@media(max-width:640px){.toast{left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));justify-content:space-between}}
