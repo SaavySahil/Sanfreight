@@ -53,6 +53,18 @@ function buildOceanBody() {
     body.slice(0, keepUntil) +
     `<div class="svc">${OCEAN_SECTIONS_HTML}</div>` +
     body.slice(fcStart);
+  // Ocean hero image (Sahil, 17 Dec 2026): container ship across open
+  // waters. Layout, crop and overlay stay exactly as the hero module has
+  // them; only the picture sources change, ocean page only.
+  body = body
+    .replace(
+      "/scraped-preview/images/Mimco-platform-presentation-de-la-plateforme-investisseur.jpg--1920x1080-c.jpg",
+      "/images/ocean-hero-container-ship.webp",
+    )
+    .replace(
+      "/scraped-preview/images/Mimco-platform-presentation-de-la-plateforme-investisseur.jpg--375x812-c.jpg",
+      "/images/ocean-hero-container-ship-mobile.webp",
+    );
   return { body, safeTeamScript };
 }
 

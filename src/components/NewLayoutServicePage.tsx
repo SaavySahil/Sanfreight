@@ -26,7 +26,11 @@ function matchingElementEnd(html: string, start: number, tagName: string): numbe
 // it is, and only the content modules below the hero are replaced with
 // the new-layout sections carrying this service's own content. The
 // layout CSS and interaction script are shared with the Ocean page.
-function buildSvcBody(service: LogisticsServiceContent, sectionsHtml: string) {
+function buildSvcBody(
+  service: LogisticsServiceContent,
+  sectionsHtml: string,
+  heroImage?: { desktop: string; mobile: string },
+) {
   const { body: prepared, safeTeamScript } = preparePage(service);
   let body = prepared;
   const pbStart = body.indexOf('<section id="pagebuilder"');
@@ -53,6 +57,20 @@ function buildSvcBody(service: LogisticsServiceContent, sectionsHtml: string) {
     body.slice(0, keepUntil) +
     `<div class="svc">${sectionsHtml}</div>` +
     body.slice(fcStart);
+  // Per-service hero picture (Sahil, 17 Dec 2026): layout, crop and
+  // overlay stay exactly as the hero module has them; only the picture
+  // sources change, this service page only.
+  if (heroImage) {
+    body = body
+      .replace(
+        "/scraped-preview/images/Mimco-platform-presentation-de-la-plateforme-investisseur.jpg--1920x1080-c.jpg",
+        heroImage.desktop,
+      )
+      .replace(
+        "/scraped-preview/images/Mimco-platform-presentation-de-la-plateforme-investisseur.jpg--375x812-c.jpg",
+        heroImage.mobile,
+      );
+  }
   return { body, safeTeamScript };
 }
 
@@ -61,11 +79,13 @@ export const dynamic = "force-dynamic";
 export default function NewLayoutServicePage({
   service,
   sectionsHtml,
+  heroImage,
 }: {
   service: LogisticsServiceContent;
   sectionsHtml: string;
+  heroImage?: { desktop: string; mobile: string };
 }) {
-  const { body, safeTeamScript } = buildSvcBody(service, sectionsHtml);
+  const { body, safeTeamScript } = buildSvcBody(service, sectionsHtml, heroImage);
   return (
     <>
       <link rel="stylesheet" href="/scraped-preview/css-branded/app-DBwBKX7p.css" precedence="default" />

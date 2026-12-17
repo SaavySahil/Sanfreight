@@ -20,5 +20,14 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function WarehousingLogisticsPage() {
-  return <NewLayoutServicePage service={logisticsServiceContent.warehousing} sectionsHtml={WAREHOUSING_SECTIONS_HTML} />;
+  return (
+    <NewLayoutServicePage
+      service={logisticsServiceContent.warehousing}
+      sectionsHtml={WAREHOUSING_SECTIONS_HTML}
+      heroImage={{
+        desktop: "/images/warehousing-hero-modern-warehouse.webp",
+        mobile: "/images/warehousing-hero-modern-warehouse-mobile.webp",
+      }}
+    />
+  );
 }

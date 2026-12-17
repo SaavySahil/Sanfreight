@@ -20,5 +20,14 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function CustomsClearancePage() {
-  return <NewLayoutServicePage service={logisticsServiceContent.customs} sectionsHtml={CUSTOMS_SECTIONS_HTML} />;
+  return (
+    <NewLayoutServicePage
+      service={logisticsServiceContent.customs}
+      sectionsHtml={CUSTOMS_SECTIONS_HTML}
+      heroImage={{
+        desktop: "/images/customs-hero-inspection-portal.webp",
+        mobile: "/images/customs-hero-inspection-portal-mobile.webp",
+      }}
+    />
+  );
 }

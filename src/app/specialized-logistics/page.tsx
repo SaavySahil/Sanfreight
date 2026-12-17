@@ -20,5 +20,14 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function SpecializedLogisticsPage() {
-  return <NewLayoutServicePage service={logisticsServiceContent.specialized} sectionsHtml={SPECIALIZED_SECTIONS_HTML} />;
+  return (
+    <NewLayoutServicePage
+      service={logisticsServiceContent.specialized}
+      sectionsHtml={SPECIALIZED_SECTIONS_HTML}
+      heroImage={{
+        desktop: "/images/specialized-hero-wind-blade.webp",
+        mobile: "/images/specialized-hero-wind-blade-mobile.webp",
+      }}
+    />
+  );
 }

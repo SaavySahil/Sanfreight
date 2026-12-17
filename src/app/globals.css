@@ -944,3 +944,10 @@ body.single-job-offers .module-lists .information-card-wrapper .information-card
 .module-homepage-about .dflex{gap:5%}
 .module-homepage-about .dflex .left{max-width:470px;padding-right:40px}
 }
+
+.module-text-and-caption .sf-certificate-logo-list {
+  display: block !important;
+  width: min(90vw, 1120px);
+  margin-right: auto;
+  margin-left: auto;
+}

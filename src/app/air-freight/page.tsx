@@ -20,5 +20,14 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default function AirFreightPage() {
-  return <NewLayoutServicePage service={logisticsServiceContent.air} sectionsHtml={AIR_SECTIONS_HTML} />;
+  return (
+    <NewLayoutServicePage
+      service={logisticsServiceContent.air}
+      sectionsHtml={AIR_SECTIONS_HTML}
+      heroImage={{
+        desktop: "/images/air-hero-cargo-plane.webp",
+        mobile: "/images/air-hero-cargo-plane-mobile.webp",
+      }}
+    />
+  );
 }
