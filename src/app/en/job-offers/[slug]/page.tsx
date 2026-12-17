@@ -21,34 +21,12 @@ interface LegacyPageData {
   bodyHtml: string;
 }
 
-// Old Mimco job postings gated off in the catch-all route ([...slug]/page.tsx).
-// This route sits outside that catch-all, so it must repeat the same gate —
-// otherwise these would silently come back online here.
-const LEGACY_DISABLED_SLUGS = ["corporate-legal-officer", "senior-fund-manager"];
-
-// Job postings created before the admin panel was wired up still live as
-// static scraped pages. New/edited postings come from the API. Try the API
-// first (source of truth going forward); fall back to the legacy static
-// file so old job URLs already shared/indexed don't break.
-function getLegacyJobPage(slug: string): LegacyPageData | null {
-  if (LEGACY_DISABLED_SLUGS.includes(slug)) return null;
-  try {
-    const filePath = path.join(
-      process.cwd(),
-      "src",
-      "content",
-      "pages",
-      "en",
-      "job-offers",
-      slug,
-      "page.json"
-    );
-    if (!fs.existsSync(filePath)) return null;
-    return JSON.parse(fs.readFileSync(filePath, "utf-8"));
-  } catch {
-    return null;
-  }
-}
+// Canonical public URL is /career/<slug> (rewritten to this internal route
+// in next.config.ts; /job-offers/<slug> permanently redirects there).
+// The CMS API is the only source of truth: a job that is inactive,
+// scheduled for the future, trashed, or unknown returns 404 here and is
+// not listed on /career. No legacy static fallback, so unpublishing a job
+// in the CMS really takes its page offline.
 
 // Reference template: one of the real migrated jobs. Every job detail page
 // shares the exact same site markup/CSS (hero, description, requirements
@@ -151,10 +129,12 @@ export async function generateMetadata({ params }: PageProps) {
     const images = ogImage
       ? [{ url: ogImage, alt: job.image_alt || job.title }]
       : undefined;
+    const canonical = `https://sanfreightnew.vercel.app/career/${encodeURIComponent(slug)}`;
     return {
       title,
       description,
-      openGraph: { title, description, type: "website" as const, images },
+      alternates: { canonical },
+      openGraph: { title, description, type: "website" as const, url: canonical, images },
       twitter: {
         card: "summary_large_image" as const,
         title,
@@ -163,41 +143,22 @@ export async function generateMetadata({ params }: PageProps) {
       },
     };
   }
-  const legacy = getLegacyJobPage(slug);
-  if (legacy) return { title: legacy.title, description: legacy.description };
   return { title: "Job not found - Sanfreight" };
 }
 
 export default async function JobDetailPage({ params }: PageProps) {
   const { slug } = await params;
   const job = await getJobBySlug(slug);
+  if (!job) notFound();
 
-  if (job) {
-    const base = getReferenceTemplate();
-    const finalHtml = renderJobHtml(job, base);
-    return (
-      <>
-        <PageTransition bodyClass={base.bodyClass} teamMembers={teamMembers} />
-        {/* Read by CmsForms so ApplyPopin posts this job's id to the CMS. */}
-        <div data-cms-job-id={job.id} hidden />
-        <div suppressHydrationWarning={true} dangerouslySetInnerHTML={{ __html: removeEmbeddedScripts(withSolutionsNav(finalHtml)) }} />
-        <Script src="/js/email-decode.min.js" strategy="afterInteractive" />
-        <Script src="/js/app-16e2282a.js" strategy="afterInteractive" />
-      </>
-    );
-  }
-
-  // Fall back to the legacy static page for job slugs not in the API.
-  const legacy = getLegacyJobPage(slug);
-  if (!legacy) notFound();
-
+  const base = getReferenceTemplate();
+  const finalHtml = renderJobHtml(job, base);
   return (
     <>
-      <PageTransition bodyClass={legacy.bodyClass} teamMembers={teamMembers} />
-      <div
-        suppressHydrationWarning={true}
-        dangerouslySetInnerHTML={{ __html: removeEmbeddedScripts(withSolutionsNav(legacy.bodyHtml)) }}
-      />
+      <PageTransition bodyClass={base.bodyClass} teamMembers={teamMembers} />
+      {/* Read by CmsForms so ApplyPopin posts this job's id to the CMS. */}
+      <div data-cms-job-id={job.id} hidden />
+      <div suppressHydrationWarning={true} dangerouslySetInnerHTML={{ __html: removeEmbeddedScripts(withSolutionsNav(finalHtml)) }} />
       <Script src="/js/email-decode.min.js" strategy="afterInteractive" />
       <Script src="/js/app-16e2282a.js" strategy="afterInteractive" />
     </>

@@ -90,10 +90,12 @@ export async function generateMetadata({ params }: PageProps) {
   const images = ogImage
     ? [{ url: ogImage, alt: article.image_alt || article.title }]
     : undefined;
+  const canonical = `https://sanfreightnew.vercel.app/news/${encodeURIComponent(slug)}`;
   return {
     title,
     description,
-    openGraph: { title, description, type: "article" as const, images },
+    alternates: { canonical },
+    openGraph: { title, description, type: "article" as const, url: canonical, images },
     twitter: {
       card: "summary_large_image" as const,
       title,

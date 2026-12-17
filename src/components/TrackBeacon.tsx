@@ -8,7 +8,7 @@ import { usePathname } from "next/navigation";
  * Sends only the path (no PII, no referrer, no user agent beyond what the
  * browser sends by default) to the CMS: POST {cmsBase}/api/track {path}.
  */
-const TRACKED = /^\/en\/(news|career|job-offers)(\/|$)/;
+const TRACKED = /^\/(news|career)(\/|$)/;
 
 export default function TrackBeacon({ cmsBase }: { cmsBase: string }) {
   const pathname = usePathname();

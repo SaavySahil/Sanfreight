@@ -16,6 +16,13 @@ export const metadata = {
   title: "News - Sanfreight",
   description:
     "Latest news, insights, and updates from Sanfreight Logistics on global trade, freight, and supply chain management.",
+  alternates: { canonical: "https://sanfreightnew.vercel.app/news" },
+  openGraph: {
+    title: "News - Sanfreight",
+    description:
+      "Latest news, insights, and updates from Sanfreight Logistics on global trade, freight, and supply chain management.",
+    url: "https://sanfreightnew.vercel.app/news",
+  },
 };
 
 export const revalidate = 10;
@@ -42,7 +49,7 @@ function getBaseTemplate(): LegacyPageData {
 }
 
 function renderCard(article: Article): string {
-  const href = `/en/news/${encodeURIComponent(article.slug)}`;
+  const href = `/news/${encodeURIComponent(article.slug)}`;
   const img = safeArticleImageUrl(article.thumbnail) || "";
   const dateLabel = formatDotDate(article.published_at);
   const category = article.category || "";

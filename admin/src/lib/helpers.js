@@ -114,12 +114,12 @@ export function jobStatus(j) {
 
 export function articleUrl(a) {
   const slug = a?.slug || a?.id
-  return slug ? `${WEBSITE}/news/${slug}` : `${WEBSITE}/news`
+  return slug ? `${WEBSITE}/news/${encodeURIComponent(slug)}` : `${WEBSITE}/news`
 }
 
 export function jobUrl(j) {
   const slug = j?.slug || j?.id
-  return slug ? `${WEBSITE}/career/${slug}` : `${WEBSITE}/career`
+  return slug ? `${WEBSITE}/career/${encodeURIComponent(slug)}` : `${WEBSITE}/career`
 }
 
 export function digits(phone) {

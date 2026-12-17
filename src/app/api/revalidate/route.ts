@@ -27,6 +27,10 @@ export async function POST(req: NextRequest) {
   }
   if (tags.length === 0) tags = ["cms-articles", "cms-jobs"];
   for (const tag of tags) revalidateTag(tag, { expire: 0 });
+  revalidatePath("/news");
+  revalidatePath("/news/[slug]", "page");
+  revalidatePath("/career");
+  revalidatePath("/career/[slug]", "page");
   revalidatePath("/en/news");
   revalidatePath("/en/news/[slug]", "page");
   revalidatePath("/en/career");

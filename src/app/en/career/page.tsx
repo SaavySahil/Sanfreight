@@ -10,6 +10,12 @@ import { escapeHtml, extractSanfreightFillScript, removeEmbeddedScripts } from "
 export const metadata = {
   title: "Career - Sanfreight",
   description: "Current open positions at Sanfreight Logistics.",
+  alternates: { canonical: "https://sanfreightnew.vercel.app/career" },
+  openGraph: {
+    title: "Career - Sanfreight",
+    description: "Current open positions at Sanfreight Logistics.",
+    url: "https://sanfreightnew.vercel.app/career",
+  },
 };
 
 export const revalidate = 10;
@@ -36,7 +42,7 @@ function getBaseTemplate(): LegacyPageData {
 }
 
 function renderCard(job: Job): string {
-  const href = `/en/job-offers/${encodeURIComponent(job.slug)}`;
+  const href = `/career/${encodeURIComponent(job.slug)}`;
   const meta = [job.department, job.location, job.type].filter(Boolean).join(" · ");
   return `
 <a href="${href}" class="partial-job" data-filterable data-filter="" data-component="JobCard">
