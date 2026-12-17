@@ -1,6 +1,7 @@
 import os
 from datetime import datetime, timedelta
-from flask import Blueprint, request, jsonify, current_app
+from flask import Blueprint, request, jsonify, Response, current_app
+import csv, io
 from sqlalchemy import or_, func
 from ..extensions import db
 from ..models.admin import AdminUser
@@ -10,7 +11,8 @@ from ..models.application import JobApplication
 from ..models.extra import Enquiry, AuditLog, PageView
 from ..utils.auth_middleware import token_required, admin_required
 from ..utils.helpers import (err, valid_email, check_len, rate_limited, client_ip,
-                             honeypot_hit, record_audit, send_alert_email)
+                             honeypot_hit, record_audit, send_alert_email,
+                             bulk_ids, parse_dt)
 
 extra_bp = Blueprint('extra', __name__)
 
@@ -47,6 +49,34 @@ def admin_list_enquiries(current_user):
                          Enquiry.company.ilike(like), Enquiry.subject.ilike(like), Enquiry.message.ilike(like)))
     if request.args.get('status'): q = q.filter_by(status=request.args['status'])
     return jsonify([e.to_dict() for e in q.order_by(Enquiry.created_at.desc()).all()])
+
+@extra_bp.route('/admin/enquiries/bulk', methods=['POST'])
+@token_required
+def bulk_enquiries(current_user):
+    data = request.get_json(silent=True) or {}
+    ids, m = bulk_ids(data)
+    if m: return err(m)
+    action = data.get('action')
+    status = data.get('status')
+    if action in ('new', 'read', 'replied') and not status:
+        status, action = action, 'status'
+    if action not in ('status', 'delete'):
+        return err("action must be 'status' or 'delete'")
+    if action == 'status' and status not in ('new', 'read', 'replied'):
+        return err('Status must be new, read or replied')
+    records = Enquiry.query.filter(Enquiry.id.in_(ids)).all()
+    for e in records:
+        if action == 'status':
+            e.status = status
+        else:
+            db.session.delete(e)
+    record_audit(current_user, f'enquiry.bulk_{action}', 'enquiry', None,
+                 f'{len(records)} of {len(ids)}' + (f' -> {status}' if status else ''))
+    db.session.commit()
+    return jsonify({'action': action, 'status': status, 'requested': len(ids),
+                    'updated': len(records) if action == 'status' else 0,
+                    'deleted': len(records) if action == 'delete' else 0,
+                    'not_found': len(ids) - len(records)})
 
 @extra_bp.route('/admin/enquiries/<enquiry_id>', methods=['GET'])
 @token_required
@@ -114,6 +144,8 @@ def admin_update_user(current_user, user_id):
         return err('Cannot remove the last admin')
     if deactivating and u.id == current_user.id:
         return err('You cannot deactivate your own account')
+    revoke = bool(data.get('password')) or deactivating or \
+        ('role' in data and data['role'] != (u.role or 'admin'))
     if 'email' in data:
         email = str(data['email'] or '').strip().lower()
         if not valid_email(email): return err('Please enter a valid email address')
@@ -126,6 +158,8 @@ def admin_update_user(current_user, user_id):
     if data.get('password'):
         if len(data['password']) < 10: return err('Password must be at least 10 characters')
         u.set_password(data['password'])
+    if revoke:
+        u.token_version = int(getattr(u, 'token_version', 0) or 0) + 1
     record_audit(current_user, 'user.update', 'user', u.id, u.email); db.session.commit()
     return jsonify(u.to_dict())
 
@@ -141,15 +175,58 @@ def admin_delete_user(current_user, user_id):
     return jsonify({'message': 'Deleted'})
 
 # ---- Audit log (admin only) ----
+def _audit_query():
+    """Shared filters: ?action=&user=&from=&to=&q= (from/to ISO date or datetime)."""
+    q = AuditLog.query
+    if request.args.get('action'):
+        q = q.filter_by(action=request.args['action'])
+    if request.args.get('user'):
+        u = request.args['user']
+        q = q.filter(or_(AuditLog.user_email.ilike(f'%{u}%'), AuditLog.user_id == u))
+    for param, is_from in (('from', True), ('to', False)):
+        raw = request.args.get(param)
+        if raw:
+            dt = parse_dt(raw)
+            if dt and dt != 'invalid':
+                if not is_from and len(raw.strip()) == 10:
+                    dt = dt + timedelta(days=1)  # date-only 'to' is inclusive
+                    q = q.filter(AuditLog.created_at < dt)
+                elif is_from:
+                    q = q.filter(AuditLog.created_at >= dt)
+                else:
+                    q = q.filter(AuditLog.created_at <= dt)
+    if request.args.get('q'):
+        like = f"%{request.args['q']}%"
+        q = q.filter(or_(AuditLog.action.ilike(like), AuditLog.user_email.ilike(like),
+                         AuditLog.entity_type.ilike(like), AuditLog.detail.ilike(like)))
+    return q.order_by(AuditLog.created_at.desc())
+
 @extra_bp.route('/admin/audit-log', methods=['GET'])
 @admin_required
 def admin_audit_log(current_user):
-    try: limit = min(int(request.args.get('limit', 100)), 500)
+    try: limit = min(max(int(request.args.get('limit', 100)), 1), 500)
     except Exception: limit = 100
-    q = AuditLog.query
-    if request.args.get('action'): q = q.filter_by(action=request.args['action'])
-    rows = q.order_by(AuditLog.created_at.desc()).limit(limit).all()
+    try: offset = max(int(request.args.get('offset', 0)), 0)
+    except Exception: offset = 0
+    rows = _audit_query().offset(offset).limit(limit).all()
     return jsonify([r.to_dict() for r in rows])
+
+@extra_bp.route('/admin/audit-log/export.csv', methods=['GET'])
+@admin_required
+def admin_audit_export(current_user):
+    rows = _audit_query().limit(10000).all()
+    buf = io.StringIO(); w = csv.writer(buf)
+    w.writerow(['id', 'created_at', 'user_email', 'user_id', 'action',
+                'entity_type', 'entity_id', 'detail', 'ip_address'])
+    for r in rows:
+        w.writerow([r.id, r.created_at.isoformat() if r.created_at else '',
+                    r.user_email or '', r.user_id or '', r.action,
+                    r.entity_type or '', r.entity_id or '', r.detail or '',
+                    r.ip_address or ''])
+    record_audit(current_user, 'audit.export', 'audit_log', None, f'{len(rows)} rows')
+    db.session.commit()
+    return Response(buf.getvalue(), mimetype='text/csv',
+                    headers={'Content-Disposition': 'attachment; filename=audit-log.csv'})
 
 # ---- Analytics ----
 @extra_bp.route('/track', methods=['POST'])
@@ -202,3 +279,114 @@ def admin_stats(current_user):
         'top_paths': [{'path': p, 'views': v} for p, v in top],
         'recent_activity': [r.to_dict() for r in recent],
     })
+
+# ---- Analytics ----
+def _analytics(days):
+    today = datetime.utcnow().date()
+    start = datetime(today.year, today.month, today.day) - timedelta(days=days - 1)
+    rows = PageView.query.filter(PageView.created_at >= start).all()
+    per_day = {(start + timedelta(days=i)).date().isoformat(): 0 for i in range(days)}
+    path_counts, ref_counts = {}, {}
+    for r in rows:
+        if r.created_at:
+            k = r.created_at.date().isoformat()
+            if k in per_day:
+                per_day[k] += 1
+        path_counts[r.path] = path_counts.get(r.path, 0) + 1
+        ref = (r.referrer or '').strip() or '(direct)'
+        ref_counts[ref] = ref_counts.get(ref, 0) + 1
+    daily = [{'date': d, 'views': per_day[d]} for d in sorted(per_day)]
+    top_paths = [{'path': p, 'views': v} for p, v in
+                 sorted(path_counts.items(), key=lambda kv: -kv[1])[:10]]
+    referrers = [{'referrer': r, 'views': v} for r, v in
+                 sorted(ref_counts.items(), key=lambda kv: -kv[1])[:10]]
+    # Per-article: a view counts when the path's last segment is the slug
+    # (covers /news/<slug>, /en/news/<slug>, /<slug>).
+    slug_views = {}
+    for path, v in path_counts.items():
+        slug = path.rstrip('/').rsplit('/', 1)[-1]
+        slug_views[slug] = slug_views.get(slug, 0) + v
+    articles = []
+    for a in Article.query.filter(Article.deleted_at.is_(None)).all():
+        if slug_views.get(a.slug):
+            articles.append({'article_id': a.id, 'title': a.title, 'slug': a.slug,
+                             'path': f'/news/{a.slug}', 'views': slug_views[a.slug]})
+    articles.sort(key=lambda x: -x['views'])
+    total = len(rows)
+    return {
+        'days': days,
+        'daily': daily,
+        'series': daily,
+        'totals': {'views': total, 'unique_paths': len(path_counts),
+                   'referrers': len([r for r in ref_counts if r != '(direct)']),
+                   'avg_daily_views': round(total / days, 2) if days else 0},
+        'total_views': total,
+        'top_paths': top_paths,
+        'referrers': referrers,
+        'articles': articles,
+        'per_article': articles,
+    }
+
+
+def _days_param():
+    try:
+        return min(max(int(request.args.get('days', 30)), 1), 365)
+    except Exception:
+        return 30
+
+
+@extra_bp.route('/admin/analytics', methods=['GET'])
+@token_required
+def admin_analytics(current_user):
+    return jsonify(_analytics(_days_param()))
+
+
+@extra_bp.route('/admin/analytics/export.csv', methods=['GET'])
+@token_required
+def admin_analytics_export(current_user):
+    data = _analytics(_days_param())
+    buf = io.StringIO(); w = csv.writer(buf)
+    w.writerow(['date', 'views'])
+    for d in data['daily']:
+        w.writerow([d['date'], d['views']])
+    record_audit(current_user, 'analytics.export', 'analytics', None,
+                 f"{data['days']} days")
+    db.session.commit()
+    return Response(buf.getvalue(), mimetype='text/csv',
+                    headers={'Content-Disposition': 'attachment; filename=analytics.csv'})
+
+
+# ---- Calendar ----
+@extra_bp.route('/admin/calendar', methods=['GET'])
+@token_required
+def admin_calendar(current_user):
+    month = (request.args.get('month') or datetime.utcnow().strftime('%Y-%m')).strip()
+    try:
+        year, mon = int(month[:4]), int(month[5:7])
+        start = datetime(year, mon, 1)
+        end = datetime(year + (mon == 12), 1 if mon == 12 else mon + 1, 1)
+    except Exception:
+        return err('month must be YYYY-MM')
+    items = []
+    for a in Article.query.filter(Article.deleted_at.is_(None)).filter(
+            or_((Article.scheduled_at >= start) & (Article.scheduled_at < end),
+                (Article.published_at >= start) & (Article.published_at < end))).all():
+        when = a.scheduled_at if (a.scheduled_at and start <= a.scheduled_at < end) else a.published_at
+        items.append({'id': a.id, 'type': 'article', 'title': a.title, 'slug': a.slug,
+                      'date': when.date().isoformat(), 'scheduled_at':
+                      a.scheduled_at.isoformat() if a.scheduled_at else None,
+                      'published_at': a.published_at.isoformat() if a.published_at else None,
+                      'status': a.status})
+    for j in Job.query.filter(Job.deleted_at.is_(None),
+                              Job.scheduled_at >= start, Job.scheduled_at < end).all():
+        items.append({'id': j.id, 'type': 'job', 'title': j.title, 'slug': j.slug,
+                      'date': j.scheduled_at.date().isoformat(),
+                      'scheduled_at': j.scheduled_at.isoformat(),
+                      'published_at': None, 'status': j.status})
+    items.sort(key=lambda x: (x['date'], x['type'], x['title'] or ''))
+    by_date = {}
+    for it in items:
+        by_date.setdefault(it['date'], []).append(it)
+    return jsonify({'month': f'{year:04d}-{mon:02d}', 'items': items, 'by_date': by_date,
+                    'articles': [i for i in items if i['type'] == 'article'],
+                    'jobs': [i for i in items if i['type'] == 'job']})

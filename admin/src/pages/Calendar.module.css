@@ -1,0 +1,56 @@
+.monthNav { display: flex; gap: 8px; flex-wrap: wrap; }
+.monthTitle { font-size: 17px; font-weight: 700; color: var(--primary); }
+.sub { font-size: 13px; color: var(--text-muted); margin: 4px 0 16px; }
+.grid {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius); overflow: hidden;
+  box-shadow: 0 1px 2px rgba(30,41,59,.03);
+}
+.weekday {
+  background: var(--surface2); color: var(--text-muted);
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
+  padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left;
+}
+.cell {
+  min-height: 104px; padding: 8px; border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 6px;
+  min-width: 0;
+}
+.cell:nth-child(7n) { border-right: none; }
+.cellEmpty { background: #FBFCFE; }
+.cellToday { background: rgba(245,197,24,.10); }
+.dayNum { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.cellToday .dayNum { color: var(--primary); }
+.item {
+  display: block; border-radius: 7px; padding: 6px 8px; font-size: 12px;
+  border: 1px solid var(--border); background: #fff; min-width: 0;
+}
+.item:hover { border-color: var(--primary); }
+.itemArticle { border-left: 3px solid var(--primary); }
+.itemJob { border-left: 3px solid #F5C518; }
+.itemTitle {
+  display: block; font-weight: 600; color: var(--text); line-height: 1.35;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.itemMeta { display: block; font-size: 11px; color: var(--text-muted); margin-top: 2px; text-transform: capitalize; }
+.listCard {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 20px 22px; margin-top: 16px; box-shadow: 0 1px 2px rgba(30,41,59,.03);
+}
+.listTitle { font-size: 15px; font-weight: 700; color: var(--primary); margin-bottom: 10px; }
+.listRow {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding: 10px 0; border-bottom: 1px solid var(--border);
+}
+.listRow:last-child { border-bottom: none; }
+.listLink { font-weight: 600; color: var(--primary); flex: 1; min-width: 160px; overflow-wrap: anywhere; }
+.listLink:hover { text-decoration: underline; }
+.listMeta { font-size: 12.5px; color: var(--text-muted); }
+@media (max-width: 768px) {
+  .cell { min-height: 72px; padding: 5px; }
+  .item { padding: 4px 6px; }
+  .itemMeta { display: none; }
+  .weekday { padding: 8px 5px; text-align: center; }
+  .dayNum { text-align: center; }
+}

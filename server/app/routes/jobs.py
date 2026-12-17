@@ -6,7 +6,8 @@ from ..models.job import Job
 from ..models.extra import Revision
 from ..utils.auth_middleware import token_required
 from ..utils.revalidate import notify_website
-from ..utils.helpers import err, check_len, parse_dt, record_audit, snapshot_revision
+from ..utils.helpers import (err, check_len, parse_dt, record_audit,
+                             snapshot_revision, bulk_ids, parse_focal)
 import json
 
 jobs_bp = Blueprint('jobs', __name__)
@@ -59,6 +60,37 @@ def admin_list_jobs(current_user):
     q = q.filter(Job.deleted_at.isnot(None)) if request.args.get('trashed') in ('1','true','yes') else q.filter(Job.deleted_at.is_(None))
     return jsonify([j.to_dict() for j in q.order_by(Job.created_at.desc()).all()])
 
+@jobs_bp.route('/admin/jobs/bulk', methods=['POST'])
+@token_required
+def bulk_jobs(current_user):
+    data = request.get_json(silent=True) or {}
+    ids, m = bulk_ids(data)
+    if m: return err(m)
+    action = data.get('action')
+    if action not in ('publish', 'unpublish', 'trash', 'restore', 'delete'):
+        return err('action must be publish, unpublish, trash, restore or delete')
+    records = Job.query.filter(Job.id.in_(ids)).all()
+    for j in records:
+        if action == 'publish':
+            j.deleted_at = None; j.is_active = True
+        elif action == 'unpublish':
+            j.is_active = False; j.scheduled_at = None
+        elif action == 'trash':
+            if not j.deleted_at: j.deleted_at = datetime.utcnow()
+        elif action == 'restore':
+            j.deleted_at = None
+        elif action == 'delete':
+            Revision.query.filter_by(entity_type='job', entity_id=j.id).delete()
+            db.session.delete(j)
+    record_audit(current_user, f'job.bulk_{action}', 'job', None,
+                 f'{len(records)} of {len(ids)}')
+    db.session.commit()
+    notify_website(['cms-jobs'])
+    return jsonify({'action': action, 'requested': len(ids),
+                    'updated': 0 if action == 'delete' else len(records),
+                    'deleted': len(records) if action == 'delete' else 0,
+                    'not_found': len(ids) - len(records)})
+
 @jobs_bp.route('/admin/jobs/<job_id>', methods=['GET'])
 @token_required
 def admin_get_job(current_user, job_id):
@@ -79,6 +111,9 @@ def admin_create_job(current_user):
         if Job.query.filter_by(slug=data['slug']).first(): return err('Slug already exists', 409)
         job.slug = data['slug']
     _apply(job, {k:v for k,v in data.items() if k in ('status','scheduled_at')})
+    focal_json, focal_present, m = parse_focal(data)
+    if m: return err(m)
+    if focal_present: job.image_focal = focal_json
     db.session.add(job); db.session.flush()
     record_audit(current_user, 'job.create', 'job', job.id, job.title)
     db.session.commit()
@@ -94,8 +129,11 @@ def admin_update_job(current_user, job_id):
     if m: return err(m)
     if data.get('slug') and data['slug'] != job.slug and Job.query.filter_by(slug=data['slug']).first():
         return err('Slug already exists', 409)
+    focal_json, focal_present, m = parse_focal(data)
+    if m: return err(m)
     snapshot_revision(current_user, 'job', job.id, job.to_dict())
     _apply(job, data)
+    if focal_present: job.image_focal = focal_json
     if data.get('slug'): job.slug = data['slug']
     record_audit(current_user, 'job.update', 'job', job.id, job.title)
     db.session.commit()

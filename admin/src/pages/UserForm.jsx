@@ -78,7 +78,7 @@ export default function UserForm({ user, onClose }) {
             <h2 className={drawer.title} id="user-drawer-title">{isEdit ? 'Edit User' : 'Add User'}</h2>
             <p className={drawer.sub}>{isEdit ? user.email : 'They can sign in to this admin panel.'}</p>
           </div>
-          <button type="button" className={drawer.close} onClick={onClose} aria-label="Close">✕</button>
+          <button type="button" className={drawer.close} onClick={onClose} aria-label="Close user panel"><span aria-hidden="true">✕</span></button>
         </div>
         <div className={drawer.body}>
           <div className={styles.field}>

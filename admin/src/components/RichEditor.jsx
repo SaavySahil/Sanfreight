@@ -28,7 +28,7 @@ function toHtml(value) {
   return value.split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('')
 }
 
-export default function RichEditor({ value, onChange, placeholder, minHeight = 220, ariaLabel }) {
+export default function RichEditor({ value, onChange, placeholder, minHeight = 220, ariaLabel, id }) {
   const ref = useRef(null)
   const lastEmitted = useRef(null)
   const savedRange = useRef(null)
@@ -164,6 +164,7 @@ export default function RichEditor({ value, onChange, placeholder, minHeight = 2
       </div>
       <div
         ref={ref}
+        id={id}
         className={styles.editor}
         style={{ minHeight }}
         contentEditable

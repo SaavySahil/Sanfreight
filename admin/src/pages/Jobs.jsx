@@ -5,6 +5,8 @@ import client from '../api/client.js'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { SkeletonRow } from '../components/Skeleton.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import BulkBar from '../components/BulkBar.jsx'
+import { useBulkSelection } from '../hooks/useBulkSelection.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { asArray, fmtDate, fmtDateTime, jobStatus, jobUrl, serverError } from '../lib/helpers.js'
 import styles from './ListPage.module.css'
@@ -15,6 +17,7 @@ export default function Jobs() {
   const [trashed, setTrashed] = useState(false)
   const [confirm, setConfirm] = useState(null)
   const [search, setSearch] = useState('')
+  const bulk = useBulkSelection()
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['admin-jobs', trashed ? 'trashed' : 'live'],
@@ -52,6 +55,16 @@ export default function Jobs() {
     onError: err => addToast(serverError(err, 'Permanent delete failed'), 'error'),
   })
 
+  const bulkMutation = useMutation({
+    mutationFn: (action) => client.post('/api/admin/jobs/bulk', { ids: bulk.ids, action }),
+    onSuccess: (_res, action) => {
+      invalidate()
+      bulk.clear()
+      addToast(`Bulk ${action} done`, 'success')
+    },
+    onError: err => addToast(serverError(err, 'Bulk action failed'), 'error'),
+  })
+
   const q = search.toLowerCase()
   const filtered = jobs.filter(j =>
     !q || j.title?.toLowerCase().includes(q) || j.department?.toLowerCase().includes(q) || j.location?.toLowerCase().includes(q))
@@ -64,38 +77,67 @@ export default function Jobs() {
       </div>
 
       <div className={styles.toolbar}>
-        <div className={styles.toggleRow} role="tablist" aria-label="Job list">
+        <div className={styles.toggleRow} role="group" aria-label="Job list">
           <button className={`${styles.toggleBtn} ${!trashed ? styles.toggleBtnActive : ''}`}
-            onClick={() => setTrashed(false)}>Jobs</button>
+            onClick={() => { setTrashed(false); bulk.clear() }} aria-pressed={!trashed}>Jobs</button>
           <button className={`${styles.toggleBtn} ${trashed ? styles.toggleBtnActive : ''}`}
-            onClick={() => setTrashed(true)}>Trash</button>
+            onClick={() => { setTrashed(true); bulk.clear() }} aria-pressed={trashed}>Trash</button>
         </div>
         <input className={styles.search} placeholder="Search jobs…" value={search}
           onChange={e => setSearch(e.target.value)} aria-label="Search jobs" />
         {search && <span className={styles.searchCount}>{filtered.length} result{filtered.length !== 1 ? 's' : ''}</span>}
       </div>
 
+      <BulkBar
+        count={bulk.count}
+        noun="job"
+        pending={bulkMutation.isPending}
+        onClear={bulk.clear}
+        onAction={action => bulkMutation.mutate(action)}
+        actions={trashed
+          ? [
+              { value: 'restore', label: 'Restore' },
+              { value: 'delete', label: 'Delete forever', danger: true, confirm: `Permanently delete ${bulk.count} job(s)? This cannot be undone.` },
+            ]
+          : [
+              { value: 'publish', label: 'Publish (activate)' },
+              { value: 'unpublish', label: 'Unpublish (deactivate)' },
+              { value: 'trash', label: 'Move to trash', danger: true },
+            ]}
+      />
+
       {error && (
-        <div className={styles.errorBox}>
+        <div className={styles.errorBox} role="alert">
           <span>{serverError(error, 'Could not load jobs.')}</span>
           <button onClick={() => refetch()}>Retry</button>
         </div>
       )}
 
       {isLoading ? (
-        <div className={styles.table}>
+        <div className={styles.table} role="table" aria-label="Job listings">
           {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={5} />)}
         </div>
       ) : (
         <div className={styles.table}>
-          <div className={`${styles.row} ${styles.thead}`}>
-            <span className={styles.title}>Title</span><span>Department</span><span>Type</span>
+          <div className={`${styles.row} ${styles.thead}`} role="row">
+            <span className={styles.checkCell}>
+              <input type="checkbox" aria-label="Select all visible jobs"
+                checked={bulk.allSelected(filtered.map(j => j.id))}
+                ref={el => { if (el) el.indeterminate = bulk.someSelected(filtered.map(j => j.id)) }}
+                onChange={() => bulk.toggleAll(filtered.map(j => j.id))} />
+            </span>
+            <span className={styles.title} role="columnheader">Title</span><span>Department</span><span>Type</span>
             <span>Status</span><span className={styles.actions}>Actions</span>
           </div>
           {filtered.map(j => {
             const status = jobStatus(j)
             return (
               <div key={j.id} className={styles.row}>
+                <span className={styles.checkCell}>
+                  <input type="checkbox" checked={bulk.isSelected(j.id)}
+                    onChange={() => bulk.toggle(j.id)}
+                    aria-label={`Select job ${j.title}`} />
+                </span>
                 <span className={styles.title}>{j.title}</span>
                 <span className={styles.muted} data-label="Department">{j.department || '—'}</span>
                 <span><StatusBadge value={j.type} /></span>
@@ -107,9 +149,11 @@ export default function Jobs() {
                       onClick={() => toggleMutation.mutate({ id: j.id, is_active: !j.is_active })}
                       disabled={toggleMutation.isPending}
                       title={j.is_active ? 'Click to deactivate' : 'Click to activate'}
+                      aria-pressed={Boolean(j.is_active)}
+                      aria-label={`${j.title} is ${j.is_active ? 'active' : 'inactive'}. ${j.is_active ? 'Deactivate' : 'Activate'} it`}
                       style={{
                         background: j.is_active ? '#dcfce7' : '#fee2e2',
-                        color: j.is_active ? '#16a34a' : '#dc2626',
+                        color: j.is_active ? '#166534' : '#b91c1c',
                         border: 'none', borderRadius: '12px',
                         padding: '4px 11px', fontSize: '11px', fontWeight: 700,
                         cursor: 'pointer', whiteSpace: 'nowrap',

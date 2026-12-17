@@ -8,9 +8,9 @@ export default function Toast({ message, type = 'success', onClose }) {
   }, [onClose])
 
   return (
-    <div className={`${styles.toast} ${styles[type]}`}>
+    <div className={`${styles.toast} ${styles[type]}`} role={type === 'error' ? 'alert' : 'status'}>
       {message}
-      <button className={styles.close} onClick={onClose}>×</button>
+      <button type="button" className={styles.close} onClick={onClose} aria-label="Dismiss notification"><span aria-hidden="true">×</span></button>
     </div>
   )
 }

@@ -43,17 +43,19 @@ export default function Users() {
       </div>
 
       {error && (
-        <div className={styles.errorBox}>
+        <div className={styles.errorBox} role="alert">
           <span>{serverError(error, 'Could not load users.')}</span>
           <button onClick={() => refetch()}>Retry</button>
         </div>
       )}
 
       {isLoading ? <p className={styles.empty}>Loading…</p> : (
-        <div className={list.table}>
-          <div className={`${list.row} ${list.thead}`}>
-            <span className={list.title}>Name</span><span>Email</span><span>Role</span>
-            <span>Status</span><span>Added</span><span className={list.actions}>Actions</span>
+        <div className={list.table} role="table" aria-label="Users">
+          <div className={`${list.row} ${list.thead}`} role="row">
+            <span className={list.title} role="columnheader">Name</span>
+            <span role="columnheader">Email</span><span role="columnheader">Role</span>
+            <span role="columnheader">Status</span><span role="columnheader">Added</span>
+            <span className={list.actions} role="columnheader">Actions</span>
           </div>
           {users.map(u => (
             <div key={u.id} className={list.row}>

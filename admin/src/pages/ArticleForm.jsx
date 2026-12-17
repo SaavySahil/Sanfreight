@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext.jsx'
 import RichEditor from '../components/RichEditor.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import RevisionHistory from '../components/RevisionHistory.jsx'
+import FocalPicker from '../components/FocalPicker.jsx'
 import { useFormDraft } from '../hooks/useFormDraft.js'
 import {
   articleStatus, articleUrl, asRecord, fmtDateTime, fromLocalInput,
@@ -18,6 +19,7 @@ const INITIAL = {
   category: '', author: 'Sanfreight Team', status: 'draft',
   published_at: '', scheduled_at: '',
   meta_title: '', meta_description: '', og_image: '', image_alt: '',
+  focal_x: 50, focal_y: 50,
 }
 
 const CATEGORIES = [
@@ -45,6 +47,7 @@ function fromRecord(a) {
     published_at: toLocalInput(a.published_at), scheduled_at: toLocalInput(a.scheduled_at),
     meta_title: a.meta_title || '', meta_description: a.meta_description || '',
     og_image: a.og_image || '', image_alt: a.image_alt || '',
+    focal_x: a.focal_x ?? 50, focal_y: a.focal_y ?? 50,
   }
 }
 
@@ -126,6 +129,8 @@ export default function ArticleForm() {
         is_published: form.status === 'published',
         published_at: form.published_at ? fromLocalInput(form.published_at) : undefined,
         scheduled_at: form.status === 'scheduled' ? fromLocalInput(form.scheduled_at) : null,
+        focal_x: Math.min(100, Math.max(0, Math.round(Number(form.focal_x) || 0))),
+        focal_y: Math.min(100, Math.max(0, Math.round(Number(form.focal_y) || 0))),
       }
       return isEdit
         ? client.put(`/api/admin/articles/${id}`, payload)
@@ -194,23 +199,23 @@ export default function ArticleForm() {
 
       <div className={styles.form}>
         <div className={styles.field}>
-          <label className={styles.label}>Title *</label>
-          <input className={`${styles.input} ${errors.title ? styles.inputError : ''}`} value={form.title}
+          <label className={styles.label} htmlFor="article-title">Title *</label>
+          <input id="article-title" className={`${styles.input} ${errors.title ? styles.inputError : ''}`} value={form.title}
             onChange={e => set('title', e.target.value)} placeholder="Article title" />
           {errors.title && <span className={styles.fieldError}>{errors.title}</span>}
         </div>
 
         <div className={styles.row2}>
           <div className={styles.field}>
-            <label className={styles.label}>Slug (URL)</label>
-            <input className={styles.input} value={form.slug}
+            <label className={styles.label} htmlFor="article-slug">Slug (URL)</label>
+            <input id="article-slug" className={styles.input} value={form.slug}
               onChange={e => { slugTouched.current = true; set('slug', slugify(e.target.value)) }}
               placeholder="article-url-slug" />
             <span className={styles.hint}>/news/{form.slug || '…'}</span>
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Status</label>
-            <select className={styles.input} value={form.status} onChange={e => set('status', e.target.value)}>
+            <label className={styles.label} htmlFor="article-status">Status</label>
+            <select id="article-status" className={styles.input} value={form.status} onChange={e => set('status', e.target.value)}>
               <option value="draft">Draft</option>
               <option value="published">Published</option>
               <option value="scheduled">Scheduled</option>
@@ -220,13 +225,13 @@ export default function ArticleForm() {
 
         <div className={styles.row2}>
           <div className={styles.field}>
-            <label className={styles.label}>Publish Date</label>
-            <input type="datetime-local" className={styles.input} value={form.published_at}
+            <label className={styles.label} htmlFor="article-published-at">Publish Date</label>
+            <input id="article-published-at" type="datetime-local" className={styles.input} value={form.published_at}
               onChange={e => set('published_at', e.target.value)} />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Schedule Publish {form.status === 'scheduled' ? '*' : ''}</label>
-            <input type="datetime-local" className={`${styles.input} ${errors.scheduled_at ? styles.inputError : ''}`}
+            <label className={styles.label} htmlFor="article-scheduled-at">Schedule Publish {form.status === 'scheduled' ? '*' : ''}</label>
+            <input id="article-scheduled-at" type="datetime-local" className={`${styles.input} ${errors.scheduled_at ? styles.inputError : ''}`}
               value={form.scheduled_at} onChange={e => set('scheduled_at', e.target.value)} />
             {errors.scheduled_at && <span className={styles.fieldError}>{errors.scheduled_at}</span>}
           </div>
@@ -234,8 +239,8 @@ export default function ArticleForm() {
 
         <div className={styles.row2}>
           <div className={styles.field}>
-            <label className={styles.label}>Category</label>
-            <select className={styles.input} value={form.category} onChange={e => set('category', e.target.value)}>
+            <label className={styles.label} htmlFor="article-category">Category</label>
+            <select id="article-category" className={styles.input} value={form.category} onChange={e => set('category', e.target.value)}>
               <option value="">— Select category —</option>
               {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
               {form.category && !CATEGORIES.includes(form.category) && (
@@ -244,28 +249,28 @@ export default function ArticleForm() {
             </select>
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Author</label>
-            <input className={styles.input} value={form.author} onChange={e => set('author', e.target.value)} placeholder="Author name" />
+            <label className={styles.label} htmlFor="article-author">Author</label>
+            <input id="article-author" className={styles.input} value={form.author} onChange={e => set('author', e.target.value)} placeholder="Author name" />
           </div>
         </div>
 
         <div className={styles.field}>
-          <label className={styles.label}>Summary</label>
-          <textarea className={styles.textarea} rows={3} value={form.summary}
+          <label className={styles.label} htmlFor="article-summary">Summary</label>
+          <textarea id="article-summary" className={styles.textarea} rows={3} value={form.summary}
             onChange={e => set('summary', e.target.value)}
             placeholder="Short description shown on the articles listing page" />
         </div>
 
         <div className={styles.field}>
           <div className={styles.labelRow}>
-            <label className={styles.label}>Body *</label>
+            <label className={styles.label} htmlFor="article-body">Body *</label>
             <button type="button" className={`${styles.previewToggle} ${showPreview ? styles.previewToggleActive : ''}`}
-              onClick={() => setShowPreview(s => !s)}>
+              onClick={() => setShowPreview(s => !s)} aria-expanded={showPreview}>
               {showPreview ? 'Hide Preview' : 'Preview'}
             </button>
           </div>
           <RichEditor value={form.body} onChange={html => set('body', html)}
-            placeholder="Write the article…" ariaLabel="Article body" minHeight={260} />
+            placeholder="Write the article…" ariaLabel="Article body" id="article-body" minHeight={260} />
           {errors.body && <span className={styles.fieldError}>{errors.body}</span>}
         </div>
 
@@ -277,7 +282,8 @@ export default function ArticleForm() {
                 .filter(Boolean).join(' · ')}
             </p>
             {form.thumbnail && (
-              <img className={styles.previewImg} src={resolvePreviewUrl(form.thumbnail)} alt={form.image_alt || ''} />
+              <img className={styles.previewImg} src={resolvePreviewUrl(form.thumbnail)} alt={form.image_alt || ''}
+                style={{ objectPosition: `${form.focal_x ?? 50}% ${form.focal_y ?? 50}%` }} />
             )}
             {/* Admin-authored content, rendered as the website renders it. */}
             <div className={styles.previewBody} dangerouslySetInnerHTML={{ __html: form.body || '<p>Nothing written yet.</p>' }} />
@@ -285,15 +291,21 @@ export default function ArticleForm() {
         )}
 
         <div className={styles.field}>
-          <label className={styles.label}>Thumbnail</label>
-          <input type="file" accept="image/*" onChange={e => handleImageUpload('thumbnail', e)} className={styles.input} />
-          {uploading && <p className={styles.hint}>Uploading…</p>}
+          <label className={styles.label} htmlFor="article-thumbnail-file">Thumbnail</label>
+          <input id="article-thumbnail-file" type="file" accept="image/*" onChange={e => handleImageUpload('thumbnail', e)} className={styles.input} />
+          {uploading && <p className={styles.hint} role="status">Uploading…</p>}
           {form.thumbnail && (
             <div>
-              <img src={resolvePreviewUrl(form.thumbnail)} alt={form.image_alt || 'Thumbnail preview'}
-                style={{ maxWidth: 220, borderRadius: 6, display: 'block' }} />
+              <FocalPicker
+                src={resolvePreviewUrl(form.thumbnail)}
+                alt={form.image_alt || 'Thumbnail preview'}
+                focalX={form.focal_x ?? 50}
+                focalY={form.focal_y ?? 50}
+                label="Thumbnail focal point"
+                onChange={(x, y) => setForm(prev => ({ ...prev, focal_x: x, focal_y: y }))}
+              />
               <button type="button" onClick={() => set('thumbnail', '')} className={styles.cancel}
-                style={{ marginTop: 6, padding: '4px 10px', fontSize: 13 }}>
+                style={{ marginTop: 10, padding: '4px 10px', fontSize: 13 }}>
                 Remove thumbnail
               </button>
             </div>
@@ -302,16 +314,16 @@ export default function ArticleForm() {
 
         <h2 className={styles.sectionTitle}>SEO</h2>
         <div className={styles.field}>
-          <label className={styles.label}>Meta Title</label>
-          <input className={styles.input} value={form.meta_title} maxLength={90}
+          <label className={styles.label} htmlFor="article-meta-title">Meta Title</label>
+          <input id="article-meta-title" className={styles.input} value={form.meta_title} maxLength={90}
             onChange={e => set('meta_title', e.target.value)} placeholder={form.title || 'Shown in Google results'} />
           <span className={`${styles.charCount} ${form.meta_title.length > 60 ? styles.charCountOver : ''}`}>
             {form.meta_title.length}/60
           </span>
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>Meta Description</label>
-          <textarea className={styles.textarea} rows={2} value={form.meta_description} maxLength={200}
+          <label className={styles.label} htmlFor="article-meta-description">Meta Description</label>
+          <textarea id="article-meta-description" className={styles.textarea} rows={2} value={form.meta_description} maxLength={200}
             onChange={e => set('meta_description', e.target.value)} placeholder={form.summary || 'Shown under the title in Google results'} />
           <span className={`${styles.charCount} ${form.meta_description.length > 160 ? styles.charCountOver : ''}`}>
             {form.meta_description.length}/160
@@ -319,18 +331,21 @@ export default function ArticleForm() {
         </div>
         <div className={styles.row2}>
           <div className={styles.field}>
-            <label className={styles.label}>Social Share Image (OG Image)</label>
-            <input className={styles.input} value={form.og_image}
+            <label className={styles.label} htmlFor="article-og-image">Social Share Image (OG Image)</label>
+            <input id="article-og-image" className={styles.input} value={form.og_image}
               onChange={e => set('og_image', e.target.value)} placeholder="Image URL, or upload below" />
-            <input type="file" accept="image/*" onChange={e => handleImageUpload('og_image', e)} className={styles.input} />
+            <input type="file" accept="image/*" aria-label="Upload social share image"
+              onChange={e => handleImageUpload('og_image', e)} className={styles.input} />
             {form.og_image && (
               <img src={resolvePreviewUrl(form.og_image)} alt="Social share preview"
-                style={{ maxWidth: 180, borderRadius: 6, display: 'block' }} />
+                style={{ maxWidth: 180, width: '100%', aspectRatio: '16 / 9', objectFit: 'cover',
+                  objectPosition: `${form.focal_x ?? 50}% ${form.focal_y ?? 50}%`,
+                  borderRadius: 6, display: 'block' }} />
             )}
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Image Alt Text</label>
-            <input className={styles.input} value={form.image_alt}
+            <label className={styles.label} htmlFor="article-image-alt">Image Alt Text</label>
+            <input id="article-image-alt" className={styles.input} value={form.image_alt}
               onChange={e => set('image_alt', e.target.value)} placeholder="Describe the thumbnail image" />
           </div>
         </div>

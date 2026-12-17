@@ -7,7 +7,8 @@ from ..models.extra import Revision
 from ..utils.auth_middleware import token_required
 from ..utils.file_handler import save_image
 from ..utils.revalidate import notify_website
-from ..utils.helpers import err, check_len, parse_dt, record_audit, snapshot_revision
+from ..utils.helpers import (err, check_len, parse_dt, record_audit,
+                             snapshot_revision, bulk_ids, parse_focal)
 import json
 
 articles_bp = Blueprint('articles', __name__)
@@ -68,12 +69,28 @@ def get_article(slug):
 @token_required
 def admin_upload_image(current_user):
     if 'image' not in request.files: return err('No image file provided')
-    try: filename = save_image(request.files['image'])
+    focal_json, focal_present, m = parse_focal(request.form.to_dict())
+    if m: return err(m)
+    crop = None
+    crop_keys = ('crop_x', 'crop_y', 'crop_width', 'crop_height')
+    if any(request.form.get(k) not in (None, '') for k in crop_keys):
+        try:
+            crop = {'x': float(request.form['crop_x']), 'y': float(request.form['crop_y']),
+                    'width': float(request.form['crop_width']),
+                    'height': float(request.form['crop_height'])}
+        except Exception:
+            return err('crop_x, crop_y, crop_width, crop_height must be numbers (percent 0-100)')
+        if not (0 <= crop['x'] <= 100 and 0 <= crop['y'] <= 100
+                and 0 < crop['width'] <= 100 and 0 < crop['height'] <= 100):
+            return err('Crop values must be percentages between 0 and 100')
+    try: filename = save_image(request.files['image'], crop=crop)
     except ValueError as e: return err(str(e))
     if not filename: return err('No image file provided')
     url = f"{request.host_url.rstrip('/')}/api/uploads/images/{filename}"
     record_audit(current_user, 'media.upload', 'media', filename); db.session.commit()
-    return jsonify({'filename': filename, 'url': url}), 201
+    focal = json.loads(focal_json) if focal_json else None
+    return jsonify({'filename': filename, 'url': url,
+                    'focal': focal, 'image_focal': focal, 'cropped': bool(crop)}), 201
 
 @articles_bp.route('/admin/articles', methods=['GET'])
 @token_required
@@ -84,6 +101,38 @@ def admin_list_articles(current_user):
     else:
         q = q.filter(Article.deleted_at.is_(None))
     return jsonify([a.to_dict() for a in q.order_by(Article.created_at.desc()).all()])
+
+@articles_bp.route('/admin/articles/bulk', methods=['POST'])
+@token_required
+def bulk_articles(current_user):
+    data = request.get_json(silent=True) or {}
+    ids, m = bulk_ids(data)
+    if m: return err(m)
+    action = data.get('action')
+    if action not in ('publish', 'unpublish', 'trash', 'restore', 'delete'):
+        return err('action must be publish, unpublish, trash, restore or delete')
+    records = Article.query.filter(Article.id.in_(ids)).all()
+    for a in records:
+        if action == 'publish':
+            a.deleted_at = None; a.is_published = True
+            if not a.published_at: a.published_at = datetime.utcnow()
+        elif action == 'unpublish':
+            a.is_published = False; a.published_at = None; a.scheduled_at = None
+        elif action == 'trash':
+            if not a.deleted_at: a.deleted_at = datetime.utcnow()
+        elif action == 'restore':
+            a.deleted_at = None
+        elif action == 'delete':
+            Revision.query.filter_by(entity_type='article', entity_id=a.id).delete()
+            db.session.delete(a)
+    record_audit(current_user, f'article.bulk_{action}', 'article', None,
+                 f'{len(records)} of {len(ids)}')
+    db.session.commit()
+    notify_website(['cms-articles'])
+    return jsonify({'action': action, 'requested': len(ids),
+                    'updated': 0 if action == 'delete' else len(records),
+                    'deleted': len(records) if action == 'delete' else 0,
+                    'not_found': len(ids) - len(records)})
 
 @articles_bp.route('/admin/articles/<article_id>', methods=['GET'])
 @token_required
@@ -102,6 +151,9 @@ def admin_create_article(current_user):
         if Article.query.filter_by(slug=data['slug']).first(): return err('Slug already exists', 409)
         article.slug = data['slug']
     _apply_status(article, data)
+    focal_json, focal_present, m = parse_focal(data)
+    if m: return err(m)
+    if focal_present: article.image_focal = focal_json
     db.session.add(article); db.session.flush()
     record_audit(current_user, 'article.create', 'article', article.id, article.title)
     db.session.commit()
@@ -121,6 +173,9 @@ def admin_update_article(current_user, article_id):
     for f in FIELDS:
         if f in data: setattr(article, f, data[f].strip() if f=='title' and isinstance(data[f],str) else data[f])
     if data.get('slug'): article.slug = data['slug']
+    focal_json, focal_present, m = parse_focal(data)
+    if m: return err(m)
+    if focal_present: article.image_focal = focal_json
     _apply_status(article, data)
     record_audit(current_user, 'article.update', 'article', article.id, article.title)
     db.session.commit()

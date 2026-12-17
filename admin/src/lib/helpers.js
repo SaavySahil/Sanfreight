@@ -113,3 +113,29 @@ export function whatsappUrl(phone) {
 export function plainText(html) {
   return String(html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/gi, ' ').trim()
 }
+
+/** Save a Blob as a downloaded file. */
+export function saveBlob(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+/** Error message from a failed blob (CSV) request, whose body is a Blob. */
+export async function blobError(err, fallback = 'Export failed. Please try again.') {
+  try {
+    const data = err?.response?.data
+    if (data && typeof data.text === 'function') {
+      const text = await data.text()
+      if (text) {
+        try { return JSON.parse(text)?.error || fallback } catch { return fallback }
+      }
+    }
+  } catch { /* keep fallback */ }
+  return serverError(err, fallback)
+}

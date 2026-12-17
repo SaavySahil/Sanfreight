@@ -7,6 +7,8 @@ import styles from './Sidebar.module.css'
 
 const NAV = [
   { to: '/dashboard',    label: 'Dashboard' },
+  { to: '/analytics',    label: 'Analytics' },
+  { to: '/calendar',     label: 'Calendar' },
   { to: '/articles',     label: 'Blog Articles' },
   { to: '/jobs',         label: 'Jobs' },
   { to: '/applications', label: 'Applications', badgeKey: 'new_applications' },
@@ -16,7 +18,7 @@ const NAV = [
 const ADMIN_NAV = [
   { to: '/users',           label: 'Users' },
   { to: '/audit-log',       label: 'Audit Log' },
-  { to: '/change-password', label: 'Change Password' },
+  { to: '/security',        label: 'Security' },
 ]
 
 export default function Sidebar({ onClose }) {
@@ -58,7 +60,7 @@ export default function Sidebar({ onClose }) {
         <div className={styles.brandTop}>
           <img src="/sanfreight-logo.webp" alt="Sanfreight Logistics" className={styles.brandLogo} />
           {onClose && (
-            <button className={styles.closeBtn} onClick={onClose} aria-label="Close menu">×</button>
+            <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close menu"><span aria-hidden="true">×</span></button>
           )}
         </div>
       </div>
@@ -66,15 +68,15 @@ export default function Sidebar({ onClose }) {
       <nav className={styles.nav} aria-label="Main navigation">
         {NAV.map(renderLink)}
         <p className={styles.navSection}>Settings</p>
-        {(isAdmin ? ADMIN_NAV : ADMIN_NAV.filter(n => n.to === '/change-password')).map(renderLink)}
+        {(isAdmin ? ADMIN_NAV : ADMIN_NAV.filter(n => n.to === '/security')).map(renderLink)}
         <a className={styles.link} href={WEBSITE} target="_blank" rel="noreferrer" onClick={() => onClose?.()}>
-          <span className={styles.linkLabel}>View Website ↗</span>
+          <span className={styles.linkLabel}>View Website <span aria-hidden="true">↗</span></span>
         </a>
       </nav>
 
       <div className={styles.footer}>
         <p className={styles.userEmail}>{user?.name ? `${user.name} · ` : ''}{user?.email}</p>
-        <button className={styles.logout} onClick={handleLogout}>Logout</button>
+        <button type="button" className={styles.logout} onClick={handleLogout}>Logout</button>
       </div>
     </aside>
   )

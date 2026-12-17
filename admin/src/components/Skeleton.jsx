@@ -3,6 +3,7 @@ import styles from './Skeleton.module.css'
 export function Skeleton({ width, height, radius, className }) {
   return (
     <span
+      aria-hidden="true"
       className={`${styles.skeleton} ${className || ''}`}
       style={{ width, height, borderRadius: radius }}
     />

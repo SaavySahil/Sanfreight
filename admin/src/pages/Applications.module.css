@@ -47,7 +47,7 @@
 }
 .resumeTag {
   display: inline-block; padding: 2px 8px; border-radius: 4px;
-  font-size: 11px; font-weight: 600; background: #f0fdf4; color: #16a34a;
+  font-size: 11px; font-weight: 600; background: #f0fdf4; color: #166534;
 }
 .viewBtn {
   background: var(--primary); color: #fff; border: none;
@@ -275,3 +275,6 @@
 .contactBtn{min-height:40px;display:inline-flex;align-items:center}
 .notesArea:focus{box-shadow:0 0 0 3px var(--primary-dim)}
 @media(max-width:640px){.table{background:transparent;border:none;box-shadow:none;overflow:visible}.filterBtn{min-height:40px}}
+
+.tdCheck{width:36px;text-align:center}
+@media(max-width:640px){.table td.tdCheck{display:block;padding-bottom:2px}.tdCheck input{width:22px;height:22px}}

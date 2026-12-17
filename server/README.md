@@ -89,3 +89,40 @@ Key new endpoints: `GET /api/admin/articles/<id>` + `/api/admin/jobs/<id>`
 `GET /api/admin/applications/export.csv`. Public forms accept a hidden
 `website_hp` honeypot field (must stay empty). Errors are JSON
 `{"error": "...", "message": "..."}`.
+
+## Market-parity backend (18 Dec 2026)
+
+Additive columns on startup: `admin_user.token_version/totp_secret/totp_enabled`,
+`article.image_focal`, `job.image_focal` (JSON `{"x":0-100,"y":0-100}`).
+
+- **Session revoke**: JWT carries `tv`; bumping `token_version` (change-password,
+  admin password reset/deactivate/role change, 2FA disable, password reset)
+  revokes older tokens. Change-password returns a fresh `token`.
+  Query-string JWT auth is removed everywhere.
+- **Resume signed link**: `POST /api/admin/applications/<id>/resume-link`
+  returns `/api/applications/<id>/resume?sig=&exp=` (HMAC-SHA256, 5 min).
+  Header-authed `GET /api/admin/applications/<id>/resume` still works.
+- **2FA TOTP** (stdlib RFC 6238): `POST /api/auth/2fa/setup|enable|disable`;
+  login with 2FA on and no/invalid code returns `401 {"error":"2fa_required"}`.
+  Secret is a plain column, returned only by setup.
+- **Forgot password**: `POST /api/auth/forgot-password` always generic 200;
+  signed 1h single-use reset token emailed as
+  `{ADMIN_BASE_URL}/reset-password?token=` when SMTP is set, inert otherwise.
+  `POST /api/auth/reset-password {token,new_password}`.
+  Mailer: `app/utils/mailer.py` (`SMTP_HOST/PORT/USER/PASS/FROM/TLS`,
+  `ALERT_EMAILS`; legacy `SMTP_PASSWORD`/`ALERT_EMAIL` names still read).
+  New application/enquiry alerts go through it (thread, non-blocking).
+- **Analytics**: `GET /api/admin/analytics?days=30` (daily series, totals,
+  top paths, referrers, per-article by slug) + `/export.csv`.
+- **Audit**: `GET /api/admin/audit-log?action=&user=&from=&to=&q=` (admin)
+  + `/api/admin/audit-log/export.csv`.
+- **Bulk**: `POST /api/admin/articles/bulk`, `/jobs/bulk`
+  (`publish|unpublish|trash|restore|delete`), `/applications/bulk`,
+  `/enquiries/bulk` (`{ids,action:'status',status}` or `action:'delete'`).
+- **Image focal/crop**: upload accepts `focal_x/focal_y` and
+  `crop_x/crop_y/crop_width/crop_height` (percent); article/job create+update
+  accept `image_focal {x,y}` or `focal_x/focal_y`.
+- **Calendar**: `GET /api/admin/calendar?month=YYYY-MM`.
+- **Health**: `GET /api/health` public `{status,db,time}`; 500s alert by
+  email (throttled 1/10min) when SMTP is configured.
+- Tests: `python3 tests_market.py` (temp SQLite, never the prod DB).

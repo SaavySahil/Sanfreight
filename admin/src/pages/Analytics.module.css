@@ -1,0 +1,29 @@
+.chartCard {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 22px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(30,41,59,.03);
+}
+.chartHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.total { font-size: 26px; font-weight: 700; color: var(--primary); }
+.chart { width: 100%; height: auto; display: block; }
+.gridLine { stroke: var(--border); stroke-width: 1; }
+.axisText { font-size: 11px; fill: var(--text-muted); font-family: inherit; }
+.bar { fill: rgba(245,197,24,.45); }
+.area { fill: rgba(35,35,95,.07); }
+.line { stroke: var(--primary); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.panels { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.panel {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 22px; box-shadow: 0 1px 2px rgba(30,41,59,.03); min-width: 0;
+}
+.panelTitle { font-size: 15px; font-weight: 700; color: var(--primary); margin-bottom: 14px; }
+.panelEmpty { color: var(--text-muted); font-size: 13px; line-height: 1.65; padding: 12px 0; }
+.rankList { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+.rankRow { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr auto; gap: 12px; align-items: center; }
+.rankLabel { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rankBarTrack { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+.rankBar { display: block; height: 100%; background: var(--primary); border-radius: 4px; min-width: 2px; }
+.rankValue { font-size: 13px; font-weight: 700; color: var(--primary); min-width: 36px; text-align: right; }
+@media (max-width: 768px) {
+  .panels { grid-template-columns: 1fr; }
+  .chartCard, .panel { padding: 16px; }
+}

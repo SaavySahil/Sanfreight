@@ -39,7 +39,21 @@ def save_resume(file):
 def get_resume_path(filename):
     if not filename: return None
     return os.path.join(current_app.config['UPLOAD_FOLDER'], 'resumes', os.path.basename(filename))
-def save_image(file):
+def _apply_crop(img, crop):
+    """crop: {x,y,width,height} as percentages (0-100) of the image."""
+    w, h = img.size
+    x = max(0.0, min(100.0, float(crop['x']))); y = max(0.0, min(100.0, float(crop['y'])))
+    cw = max(0.0, min(100.0 - x, float(crop['width'])))
+    ch = max(0.0, min(100.0 - y, float(crop['height'])))
+    if cw <= 0 or ch <= 0:
+        raise ValueError('Crop width/height must be greater than 0')
+    box = (int(w * x / 100), int(h * y / 100),
+           max(int(w * (x + cw) / 100), int(w * x / 100) + 1),
+           max(int(h * (y + ch) / 100), int(h * y / 100) + 1))
+    return img.crop(box)
+
+
+def save_image(file, crop=None):
     if not file or file.filename == '': return None
     if not _allowed_file(file.filename, ALLOWED_IMAGE_EXTENSIONS):
         raise ValueError('Invalid file type. Allowed: jpg, jpeg, png, webp')
@@ -54,11 +68,17 @@ def save_image(file):
         img = Image.open(io.BytesIO(data)); img.load()
         if img.mode not in ('RGB', 'RGBA'):
             img = img.convert('RGBA' if 'transparency' in img.info or img.mode in ('P','LA') else 'RGB')
+        if crop:
+            img = _apply_crop(img, crop)
         img.thumbnail((1600, 1600))
         filename = f'{uuid.uuid4()}.webp'
         img.save(os.path.join(folder, filename), 'WEBP', quality=82, method=4)
         return filename
+    except ValueError:
+        raise
     except Exception:
+        if crop:
+            raise ValueError('Could not crop this image')
         pass  # Pillow missing/failed: store sniffed original
     ext = 'jpg' if kind == 'jpg' else kind
     filename = f'{uuid.uuid4()}.{ext}'

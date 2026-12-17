@@ -1,5 +1,4 @@
-import re, os, json, time, threading, smtplib
-from email.message import EmailMessage
+import re, json, time, threading
 from flask import request, jsonify, current_app
 from ..extensions import db
 
@@ -96,29 +95,40 @@ def snapshot_revision(user, entity_type, entity_id, data_dict):
         pass
 
 def send_alert_email(subject, body):
-    """SMTP via env if configured, else log only. Fire-and-forget thread."""
-    host = os.environ.get('SMTP_HOST', '').strip()
-    to = (os.environ.get('APPLICATION_ALERT_EMAIL') or os.environ.get('ALERT_EMAIL')
-          or os.environ.get('ENQUIRY_ALERT_EMAIL') or '').strip()
-    if not host or not to:
-        try: current_app.logger.info('Alert (SMTP not configured): %s', subject)
-        except Exception: pass
-        return False
-    def _send():
-        try:
-            msg = EmailMessage()
-            msg['Subject'] = subject
-            msg['From'] = os.environ.get('SMTP_FROM') or os.environ.get('SMTP_USER') or 'cms@sanfreight.local'
-            msg['To'] = to
-            msg.set_content(body)
-            port = int(os.environ.get('SMTP_PORT', '587'))
-            with smtplib.SMTP(host, port, timeout=10) as s:
-                if os.environ.get('SMTP_TLS', 'true').lower() != 'false':
-                    s.starttls()
-                if os.environ.get('SMTP_USER'):
-                    s.login(os.environ['SMTP_USER'], os.environ.get('SMTP_PASSWORD', ''))
-                s.send_message(msg)
-        except Exception:
-            pass
-    threading.Thread(target=_send, daemon=True).start()
-    return True
+    """Alert email via utils.mailer (thread, non-blocking; log-only when
+    SMTP unconfigured). Kept as the call-site name for existing routes."""
+    from .mailer import send_alert
+    return send_alert(subject, body)
+
+
+def bulk_ids(data):
+    """Validate {ids:[...]} for bulk endpoints. Returns (ids, error_msg)."""
+    ids = (data or {}).get('ids')
+    if not isinstance(ids, list) or not ids:
+        return None, 'ids must be a non-empty list'
+    if len(ids) > 500:
+        return None, 'ids must contain at most 500 items'
+    if not all(isinstance(i, str) and i.strip() for i in ids):
+        return None, 'ids must be non-empty strings'
+    return list(dict.fromkeys(ids)), None
+
+
+def parse_focal(data):
+    """Accept image_focal {x,y} or focal_x/focal_y (0-100).
+    Returns (json_text_or_None, present_bool, error_msg)."""
+    if not isinstance(data, dict):
+        return None, False, None
+    focal = data.get('image_focal')
+    if focal is None and ('focal_x' in data or 'focal_y' in data):
+        focal = {'x': data.get('focal_x'), 'y': data.get('focal_y')}
+    if focal is None:
+        return None, False, None
+    if not isinstance(focal, dict):
+        return None, True, 'image_focal must be an object with x and y'
+    try:
+        x, y = float(focal['x']), float(focal['y'])
+    except Exception:
+        return None, True, 'image_focal x and y must be numbers 0-100'
+    if not (0 <= x <= 100 and 0 <= y <= 100):
+        return None, True, 'image_focal x and y must be between 0 and 100'
+    return json.dumps({'x': x, 'y': y}), True, None

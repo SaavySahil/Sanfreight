@@ -121,3 +121,7 @@
 .empty{line-height:1.65}
 @media(max-width:640px){.toggleRow{width:100%}.toggleBtn{flex:1;min-height:42px}.row{box-shadow:0 1px 2px rgba(30,41,59,.03)}}
 @media(max-width:640px){.row>span.title{flex:1 1 100%}}
+
+.checkCell{flex:0 0 auto!important;display:inline-flex;align-items:center;justify-content:center;min-width:28px;min-height:28px}
+.row>span.checkCell{overflow:visible}
+@media(max-width:640px){.row>span.checkCell{flex:0 0 auto}.checkCell input{width:22px;height:22px}}

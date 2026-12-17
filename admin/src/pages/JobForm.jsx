@@ -6,6 +6,7 @@ import { useToast } from '../context/ToastContext.jsx'
 import RichEditor from '../components/RichEditor.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
 import RevisionHistory from '../components/RevisionHistory.jsx'
+import FocalPicker from '../components/FocalPicker.jsx'
 import { useFormDraft } from '../hooks/useFormDraft.js'
 import {
   asRecord, fmtDateTime, fromLocalInput, jobStatus, jobUrl,
@@ -18,6 +19,7 @@ const INITIAL = {
   description: '', requirements: '', status: 'active',
   published_at: '', scheduled_at: '',
   meta_title: '', meta_description: '', og_image: '', image_alt: '',
+  focal_x: 50, focal_y: 50,
 }
 
 function fromRecord(j) {
@@ -29,6 +31,7 @@ function fromRecord(j) {
     published_at: toLocalInput(j.published_at), scheduled_at: toLocalInput(j.scheduled_at),
     meta_title: j.meta_title || '', meta_description: j.meta_description || '',
     og_image: j.og_image || '', image_alt: j.image_alt || '',
+    focal_x: j.focal_x ?? 50, focal_y: j.focal_y ?? 50,
   }
 }
 
@@ -118,6 +121,8 @@ export default function JobForm() {
         is_active: form.status === 'active',
         published_at: form.published_at ? fromLocalInput(form.published_at) : undefined,
         scheduled_at: form.status === 'scheduled' ? fromLocalInput(form.scheduled_at) : null,
+        focal_x: Math.min(100, Math.max(0, Math.round(Number(form.focal_x) || 0))),
+        focal_y: Math.min(100, Math.max(0, Math.round(Number(form.focal_y) || 0))),
       }
       return isEdit
         ? client.put(`/api/admin/jobs/${id}`, payload)
@@ -192,8 +197,8 @@ export default function JobForm() {
 
       <div className={styles.form}>
         <div className={styles.field}>
-          <label className={styles.label}>Status</label>
-          <select className={styles.input} value={form.status} onChange={e => set('status', e.target.value)}>
+          <label className={styles.label} htmlFor="job-status">Status</label>
+          <select id="job-status" className={styles.input} value={form.status} onChange={e => set('status', e.target.value)}>
             <option value="active">Active (live on Careers page)</option>
             <option value="inactive">Inactive (hidden)</option>
             <option value="scheduled">Scheduled</option>
@@ -203,73 +208,73 @@ export default function JobForm() {
 
         <div className={styles.row2}>
           <div className={styles.field}>
-            <label className={styles.label}>Title *</label>
-            <input className={`${styles.input} ${errors.title ? styles.inputError : ''}`} value={form.title}
+            <label className={styles.label} htmlFor="job-title">Title *</label>
+            <input id="job-title" className={`${styles.input} ${errors.title ? styles.inputError : ''}`} value={form.title}
               onChange={e => set('title', e.target.value)} placeholder="e.g. Operations Executive" />
             {errors.title && <span className={styles.fieldError}>{errors.title}</span>}
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Department</label>
-            <input className={styles.input} value={form.department}
+            <label className={styles.label} htmlFor="job-department">Department</label>
+            <input id="job-department" className={styles.input} value={form.department}
               onChange={e => set('department', e.target.value)} placeholder="e.g. Operations" />
           </div>
         </div>
 
         <div className={styles.row2}>
           <div className={styles.field}>
-            <label className={styles.label}>Slug (URL)</label>
-            <input className={styles.input} value={form.slug}
+            <label className={styles.label} htmlFor="job-slug">Slug (URL)</label>
+            <input id="job-slug" className={styles.input} value={form.slug}
               onChange={e => { slugTouched.current = true; set('slug', slugify(e.target.value)) }}
               placeholder="job-url-slug" />
             <span className={styles.hint}>/career/{form.slug || '…'}</span>
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Location</label>
-            <input className={styles.input} value={form.location}
+            <label className={styles.label} htmlFor="job-location">Location</label>
+            <input id="job-location" className={styles.input} value={form.location}
               onChange={e => set('location', e.target.value)} placeholder="e.g. Mumbai" />
           </div>
         </div>
 
         <div className={styles.row2}>
           <div className={styles.field}>
-            <label className={styles.label}>Type</label>
-            <select className={styles.input} value={form.type} onChange={e => set('type', e.target.value)}>
+            <label className={styles.label} htmlFor="job-type">Type</label>
+            <select id="job-type" className={styles.input} value={form.type} onChange={e => set('type', e.target.value)}>
               <option value="full-time">Full-Time</option>
               <option value="part-time">Part-Time</option>
               <option value="contract">Contract</option>
             </select>
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Publish Date</label>
-            <input type="datetime-local" className={styles.input} value={form.published_at}
+            <label className={styles.label} htmlFor="job-published-at">Publish Date</label>
+            <input id="job-published-at" type="datetime-local" className={styles.input} value={form.published_at}
               onChange={e => set('published_at', e.target.value)} />
           </div>
         </div>
 
         <div className={styles.field}>
-          <label className={styles.label}>Schedule Go-Live {form.status === 'scheduled' ? '*' : ''}</label>
-          <input type="datetime-local" className={`${styles.input} ${errors.scheduled_at ? styles.inputError : ''}`}
+          <label className={styles.label} htmlFor="job-scheduled-at">Schedule Go-Live {form.status === 'scheduled' ? '*' : ''}</label>
+          <input id="job-scheduled-at" type="datetime-local" className={`${styles.input} ${errors.scheduled_at ? styles.inputError : ''}`}
             value={form.scheduled_at} onChange={e => set('scheduled_at', e.target.value)} />
           {errors.scheduled_at && <span className={styles.fieldError}>{errors.scheduled_at}</span>}
         </div>
 
         <div className={styles.field}>
           <div className={styles.labelRow}>
-            <label className={styles.label}>Description *</label>
+            <label className={styles.label} htmlFor="job-description">Description *</label>
             <button type="button" className={`${styles.previewToggle} ${showPreview ? styles.previewToggleActive : ''}`}
-              onClick={() => setShowPreview(s => !s)}>
+              onClick={() => setShowPreview(s => !s)} aria-expanded={showPreview}>
               {showPreview ? 'Hide Preview' : 'Preview'}
             </button>
           </div>
           <RichEditor value={form.description} onChange={html => set('description', html)}
-            placeholder="Describe the role and responsibilities…" ariaLabel="Job description" minHeight={180} />
+            placeholder="Describe the role and responsibilities…" ariaLabel="Job description" id="job-description" minHeight={180} />
           {errors.description && <span className={styles.fieldError}>{errors.description}</span>}
         </div>
 
         <div className={styles.field}>
-          <label className={styles.label}>Requirements</label>
+          <label className={styles.label} htmlFor="job-requirements">Requirements</label>
           <RichEditor value={form.requirements} onChange={html => set('requirements', html)}
-            placeholder="List qualifications and skills…" ariaLabel="Job requirements" minHeight={140} />
+            placeholder="List qualifications and skills…" ariaLabel="Job requirements" id="job-requirements" minHeight={140} />
         </div>
 
         {showPreview && (
@@ -291,16 +296,16 @@ export default function JobForm() {
 
         <h2 className={styles.sectionTitle}>SEO</h2>
         <div className={styles.field}>
-          <label className={styles.label}>Meta Title</label>
-          <input className={styles.input} value={form.meta_title} maxLength={90}
+          <label className={styles.label} htmlFor="job-meta-title">Meta Title</label>
+          <input id="job-meta-title" className={styles.input} value={form.meta_title} maxLength={90}
             onChange={e => set('meta_title', e.target.value)} placeholder={form.title || 'Shown in Google results'} />
           <span className={`${styles.charCount} ${form.meta_title.length > 60 ? styles.charCountOver : ''}`}>
             {form.meta_title.length}/60
           </span>
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>Meta Description</label>
-          <textarea className={styles.textarea} rows={2} value={form.meta_description} maxLength={200}
+          <label className={styles.label} htmlFor="job-meta-description">Meta Description</label>
+          <textarea id="job-meta-description" className={styles.textarea} rows={2} value={form.meta_description} maxLength={200}
             onChange={e => set('meta_description', e.target.value)} placeholder="Shown under the title in Google results" />
           <span className={`${styles.charCount} ${form.meta_description.length > 160 ? styles.charCountOver : ''}`}>
             {form.meta_description.length}/160
@@ -308,18 +313,26 @@ export default function JobForm() {
         </div>
         <div className={styles.row2}>
           <div className={styles.field}>
-            <label className={styles.label}>Social Share Image (OG Image)</label>
-            <input className={styles.input} value={form.og_image}
+            <label className={styles.label} htmlFor="job-og-image">Social Share Image (OG Image)</label>
+            <input id="job-og-image" className={styles.input} value={form.og_image}
               onChange={e => set('og_image', e.target.value)} placeholder="Image URL, or upload below" />
-            <input type="file" accept="image/*" onChange={handleImageUpload} className={styles.input} />{uploading && <p className={styles.hint}>Uploading…</p>}
+            <input type="file" accept="image/*" aria-label="Upload social share image"
+              onChange={handleImageUpload} className={styles.input} />
+            {uploading && <p className={styles.hint} role="status">Uploading…</p>}
             {form.og_image && (
-              <img src={resolvePreviewUrl(form.og_image)} alt="Social share preview"
-                style={{ maxWidth: 180, borderRadius: 6, display: 'block' }} />
+              <FocalPicker
+                src={resolvePreviewUrl(form.og_image)}
+                alt={form.image_alt || 'Social share preview'}
+                focalX={form.focal_x ?? 50}
+                focalY={form.focal_y ?? 50}
+                label="Share image focal point"
+                onChange={(x, y) => setForm(prev => ({ ...prev, focal_x: x, focal_y: y }))}
+              />
             )}
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Image Alt Text</label>
-            <input className={styles.input} value={form.image_alt}
+            <label className={styles.label} htmlFor="job-image-alt">Image Alt Text</label>
+            <input id="job-image-alt" className={styles.input} value={form.image_alt}
               onChange={e => set('image_alt', e.target.value)} placeholder="Describe the share image" />
           </div>
         </div>

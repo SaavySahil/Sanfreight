@@ -105,10 +105,53 @@ def create_app(config_name=None):
     def serve_upload(filename):
         return send_from_directory(app.config['UPLOAD_FOLDER'], filename)
 
-    # Health check endpoint
+    # Health check endpoints (public, no secrets)
     @app.route('/health')
     def health():
         return {'status': 'ok'}, 200
+
+    @app.route('/api/health')
+    def api_health():
+        from datetime import datetime, timezone
+        from flask import jsonify
+        db_status = 'ok'
+        try:
+            db.session.execute(db.text('SELECT 1'))
+        except Exception:
+            db_status = 'error'
+            db.session.rollback()
+        body = {'status': 'ok' if db_status == 'ok' else 'error',
+                'db': db_status,
+                'time': datetime.now(timezone.utc).isoformat()}
+        return jsonify(body), 200 if db_status == 'ok' else 503
+
+    _last_500_alert = {'at': 0.0}
+
+    @app.errorhandler(500)
+    @app.errorhandler(Exception)
+    def _500(e):
+        from flask import jsonify
+        from werkzeug.exceptions import HTTPException
+        if isinstance(e, HTTPException):
+            return jsonify({'error': e.name, 'message': e.name}), e.code
+        app.logger.exception('Unhandled error: %s', e)
+        try:
+            db.session.rollback()
+        except Exception:
+            pass
+        # Throttled error alert (max 1 per 10 min) when SMTP is configured.
+        import time as _time
+        now = _time.time()
+        if now - _last_500_alert['at'] > 600:
+            _last_500_alert['at'] = now
+            try:
+                from .utils.mailer import send_alert
+                send_alert('Sanfreight CMS server error (500)',
+                           f'{request.method} {request.path}\n{type(e).__name__}: {e}')
+            except Exception:
+                pass
+        return jsonify({'error': 'Internal server error',
+                        'message': 'Internal server error'}), 500
 
     # Auto-seed admin user and content fields — retry up to 3× for slow DB wakeup
     import time
@@ -138,12 +181,17 @@ _ADDITIVE_COLUMNS = {
     'job_application': {'status': "VARCHAR(20) DEFAULT 'new'", 'notes': 'TEXT'},
     'article': {'meta_title': 'VARCHAR(255)', 'meta_description': 'VARCHAR(500)',
                 'og_image': 'VARCHAR(500)', 'image_alt': 'VARCHAR(255)',
-                'deleted_at': 'DATETIME', 'scheduled_at': 'DATETIME'},
+                'deleted_at': 'DATETIME', 'scheduled_at': 'DATETIME',
+                'image_focal': 'TEXT'},
     'job': {'meta_title': 'VARCHAR(255)', 'meta_description': 'VARCHAR(500)',
             'og_image': 'VARCHAR(500)', 'image_alt': 'VARCHAR(255)',
-            'deleted_at': 'DATETIME', 'scheduled_at': 'DATETIME'},
+            'deleted_at': 'DATETIME', 'scheduled_at': 'DATETIME',
+            'image_focal': 'TEXT'},
     'admin_user': {'name': 'VARCHAR(255)', "role": "VARCHAR(20) DEFAULT 'admin'",
-                   'is_active': 'BOOLEAN DEFAULT 1', 'updated_at': 'DATETIME'},
+                   'is_active': 'BOOLEAN DEFAULT 1', 'updated_at': 'DATETIME',
+                   'token_version': 'INTEGER DEFAULT 0',
+                   'totp_secret': 'VARCHAR(64)',
+                   'totp_enabled': 'BOOLEAN DEFAULT 0'},
 }
 
 
@@ -166,14 +214,18 @@ def _ensure_columns():
                 d = ddl.replace('DATETIME', 'TIMESTAMP') if is_pg else ddl
                 if is_pg:
                     d = d.replace('BOOLEAN DEFAULT 1', 'BOOLEAN DEFAULT TRUE')
+                    d = d.replace('BOOLEAN DEFAULT 0', 'BOOLEAN DEFAULT FALSE')
                 conn.execute(text(f'ALTER TABLE "{table}" ADD COLUMN "{col}" {d}'))
         # Backfill roles/active for pre-existing admins
         if 'admin_user' in tables:
             conn.execute(text("UPDATE admin_user SET role='admin' WHERE role IS NULL OR role=''"))
             if is_pg:
                 conn.execute(text("UPDATE admin_user SET is_active=TRUE WHERE is_active IS NULL"))
+                conn.execute(text("UPDATE admin_user SET totp_enabled=FALSE WHERE totp_enabled IS NULL"))
             else:
                 conn.execute(text("UPDATE admin_user SET is_active=1 WHERE is_active IS NULL"))
+                conn.execute(text("UPDATE admin_user SET totp_enabled=0 WHERE totp_enabled IS NULL"))
+            conn.execute(text("UPDATE admin_user SET token_version=0 WHERE token_version IS NULL"))
 
 
 def _seed_defaults():

@@ -27,11 +27,14 @@ client.interceptors.response.use(
     const url = err.config?.url || ''
     // A wrong current password on change-password (or a failed login) is a
     // form error, not an expired session: do not log the user out for it.
-    const isAuthForm = url.includes('/api/auth/login') || url.includes('/api/auth/change-password')
+    const isAuthForm = ['/api/auth/login', '/api/auth/change-password',
+      '/api/auth/forgot-password', '/api/auth/reset-password', '/api/auth/2fa/']
+      .some(p => url.includes(p))
     if (err.response?.status === 401 && !isAuthForm) {
       localStorage.removeItem('sanfreight_token')
       localStorage.removeItem('sanfreight_user')
-      window.location.href = '/login'
+      try { sessionStorage.setItem('sanfreight_session_message', 'Your session has expired. Please sign in again.') } catch { /* ignore */ }
+      if (window.location.pathname !== '/login') window.location.href = '/login'
     }
     return Promise.reject(err)
   },

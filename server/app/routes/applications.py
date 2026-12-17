@@ -6,7 +6,11 @@ from ..models.application import JobApplication
 from ..models.job import Job
 from ..utils.auth_middleware import token_required
 from ..utils.file_handler import save_resume, get_resume_path
-from ..utils.helpers import err, valid_email, check_len, rate_limited, client_ip, honeypot_hit, record_audit, send_alert_email
+from ..utils.helpers import (err, valid_email, check_len, rate_limited, client_ip,
+                             honeypot_hit, record_audit, send_alert_email, bulk_ids)
+from ..utils.signing import sign, verify
+import time
+from datetime import datetime, timezone
 
 applications_bp = Blueprint('applications', __name__)
 
@@ -101,6 +105,64 @@ def download_resume(current_user, app_id):
     if not path or not os.path.exists(path): return err('Resume file not found', 404)
     inline = request.args.get('inline') == '1'
     return send_file(path, as_attachment=not inline)
+
+@applications_bp.route('/admin/applications/<app_id>/resume-link', methods=['POST'])
+@token_required
+def resume_link(current_user, app_id):
+    """5-minute HMAC-signed resume URL for window.open() downloads.
+    Replaces the old ?token=<JWT> query auth (JWTs must not ride in URLs)."""
+    record = JobApplication.query.get_or_404(app_id)
+    if not record.resume_path: return err('No resume on file', 404)
+    exp = int(time.time()) + 300
+    sig = sign(f'resume:{app_id}:{exp}')
+    record_audit(current_user, 'application.resume_link', 'application', record.id)
+    db.session.commit()
+    return jsonify({'url': f'/api/applications/{app_id}/resume?sig={sig}&exp={exp}',
+                    'expires_in': 300,
+                    'expires_at': datetime.fromtimestamp(exp, timezone.utc).isoformat()})
+
+@applications_bp.route('/applications/<app_id>/resume', methods=['GET'])
+def download_resume_signed(app_id):
+    try:
+        exp = int(request.args.get('exp') or 0)
+    except ValueError:
+        return err('Invalid or expired link', 403)
+    if exp < int(time.time()) or not verify(f'resume:{app_id}:{exp}', request.args.get('sig')):
+        return err('Invalid or expired link', 403)
+    record = JobApplication.query.get_or_404(app_id)
+    if not record.resume_path: return err('No resume on file', 404)
+    path = get_resume_path(record.resume_path)
+    if not path or not os.path.exists(path): return err('Resume file not found', 404)
+    inline = request.args.get('inline') == '1'
+    return send_file(path, as_attachment=not inline)
+
+@applications_bp.route('/admin/applications/bulk', methods=['POST'])
+@token_required
+def bulk_applications(current_user):
+    data = request.get_json(silent=True) or {}
+    ids, m = bulk_ids(data)
+    if m: return err(m)
+    action = data.get('action')
+    status = data.get('status')
+    if action in ('new', 'reviewed', 'shortlisted', 'rejected') and not status:
+        status, action = action, 'status'
+    if action not in ('status', 'delete'):
+        return err("action must be 'status' or 'delete'")
+    if action == 'status' and status not in ('new', 'reviewed', 'shortlisted', 'rejected'):
+        return err('Invalid status')
+    records = JobApplication.query.filter(JobApplication.id.in_(ids)).all()
+    for r in records:
+        if action == 'status':
+            r.status = status
+        else:
+            db.session.delete(r)
+    record_audit(current_user, f'application.bulk_{action}', 'application', None,
+                 f'{len(records)} of {len(ids)}' + (f' -> {status}' if status else ''))
+    db.session.commit()
+    return jsonify({'action': action, 'status': status, 'requested': len(ids),
+                    'updated': len(records) if action == 'status' else 0,
+                    'deleted': len(records) if action == 'delete' else 0,
+                    'not_found': len(ids) - len(records)})
 
 @applications_bp.route('/admin/applications/<app_id>/status', methods=['PATCH'])
 @token_required

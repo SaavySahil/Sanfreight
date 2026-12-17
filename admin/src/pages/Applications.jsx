@@ -2,15 +2,17 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import client from '../api/client.js'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import BulkBar from '../components/BulkBar.jsx'
+import { useBulkSelection } from '../hooks/useBulkSelection.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { asArray, asRecord, digits, fmtDate, serverError, whatsappUrl } from '../lib/helpers.js'
 import styles from './Applications.module.css'
 
 const STATUS_META = {
-  new:         { label: 'New',         color: '#3b82f6', bg: '#eff6ff' },
-  reviewed:    { label: 'Reviewed',    color: '#d97706', bg: '#fffbeb' },
-  shortlisted: { label: 'Shortlisted', color: '#059669', bg: '#ecfdf5' },
-  rejected:    { label: 'Rejected',    color: '#dc2626', bg: '#fef2f2' },
+  new:         { label: 'New',         color: '#1d4ed8', bg: '#eff6ff' },
+  reviewed:    { label: 'Reviewed',    color: '#92400e', bg: '#fffbeb' },
+  shortlisted: { label: 'Shortlisted', color: '#047857', bg: '#ecfdf5' },
+  rejected:    { label: 'Rejected',    color: '#b91c1c', bg: '#fef2f2' },
 }
 
 function isDuplicate(a) {
@@ -29,6 +31,8 @@ export default function Applications() {
   const [previewLoading, setPreviewLoading] = useState(false)
   const [notesDraft, setNotesDraft] = useState('')
   const [exporting, setExporting] = useState(false)
+  const bulk = useBulkSelection()
+  const [resumeOpening, setResumeOpening] = useState(false)
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedSearch(search.trim()), 350)
@@ -87,6 +91,13 @@ export default function Applications() {
     onError: err => addToast(serverError(err, 'Delete failed'), 'error'),
   })
 
+  const bulkMutation = useMutation({
+    mutationFn: ({ action, status }) => client.post('/api/admin/applications/bulk',
+      status ? { ids: bulk.ids, action, status } : { ids: bulk.ids, action }),
+    onSuccess: () => { invalidate(); bulk.clear(); addToast('Bulk action done', 'success') },
+    onError: err => addToast(serverError(err, 'Bulk action failed'), 'error'),
+  })
+
   useEffect(() => {
     if (!selected?.has_resume) { setPreviewUrl(null); return undefined }
     let active = true
@@ -99,6 +110,25 @@ export default function Applications() {
     return () => { active = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected?.id])
+
+  // Signed, short-lived resume link from the server. No auth token in the URL.
+  async function openResume(app) {
+    // Open the tab inside the click first, so popup blockers allow it,
+    // then point it at the signed link once the server replies.
+    const tab = window.open('', '_blank')
+    if (tab) tab.opener = null
+    setResumeOpening(true)
+    try {
+      const res = await client.post(`/api/admin/applications/${app.id}/resume-link`)
+      const url = res.data?.url
+      if (!url) throw new Error('No resume link returned')
+      if (tab) tab.location.href = url
+      else window.open(url, '_blank', 'noopener,noreferrer')
+    } catch (err) {
+      if (tab) tab.close()
+      addToast(serverError(err, 'Could not open the resume'), 'error')
+    } finally { setResumeOpening(false) }
+  }
 
   async function downloadResume(app) {
     try {
@@ -135,6 +165,14 @@ export default function Applications() {
     } finally { setExporting(false) }
   }
 
+  useEffect(() => {
+    if (!selected) return undefined
+    function onKey(e) { if (e.key === 'Escape') closeModal() }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, previewUrl])
+
   function closeModal() {
     setSelected(null)
     if (previewUrl) { URL.revokeObjectURL(previewUrl); setPreviewUrl(null) }
@@ -159,7 +197,7 @@ export default function Applications() {
               <button key={s}
                 className={`${styles.filterBtn} ${filterStatus === s ? styles.filterBtnActive : ''}`}
                 style={filterStatus === s && meta ? { borderColor: meta.color, color: meta.color } : {}}
-                onClick={() => setFilterStatus(s)}>
+                onClick={() => { setFilterStatus(s); bulk.clear() }} aria-pressed={filterStatus === s}>
                 {s === 'all' ? 'All' : meta.label}
                 <span className={styles.filterCount}
                   style={filterStatus === s && meta ? { background: meta.color, color: '#fff' } : {}}>
@@ -179,8 +217,18 @@ export default function Applications() {
         </button>
       </div>
 
+      <BulkBar
+        count={bulk.count}
+        noun="application"
+        pending={bulkMutation.isPending}
+        onClear={bulk.clear}
+        onAction={(action, status) => bulkMutation.mutate({ action, status })}
+        statusOptions={Object.entries(STATUS_META).map(([value, m]) => ({ value, label: m.label }))}
+        actions={[{ value: 'delete', label: 'Delete', danger: true }]}
+      />
+
       {error && (
-        <div className={styles.errorBox}>
+        <div className={styles.errorBox} role="alert">
           <span>{serverError(error, 'Could not load applications.')}</span>
           <button onClick={() => refetch()}>Retry</button>
         </div>
@@ -198,8 +246,15 @@ export default function Applications() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>Applicant</th><th>Email</th><th>Applied For</th>
-                <th>Date</th><th>Status</th><th>Resume</th><th></th>
+                <th scope="col">
+                  <input type="checkbox" aria-label="Select all visible applications"
+                    checked={bulk.allSelected(filtered.map(a => a.id))}
+                    ref={el => { if (el) el.indeterminate = bulk.someSelected(filtered.map(a => a.id)) }}
+                    onChange={() => bulk.toggleAll(filtered.map(a => a.id))} />
+                </th>
+                <th scope="col">Applicant</th><th scope="col">Email</th><th scope="col">Applied For</th>
+                <th scope="col">Date</th><th scope="col">Status</th><th scope="col">Resume</th>
+                <th scope="col"><span className="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>
@@ -207,6 +262,11 @@ export default function Applications() {
                 const meta = STATUS_META[a.status] || STATUS_META.new
                 return (
                   <tr key={a.id}>
+                    <td className={styles.tdCheck}>
+                      <input type="checkbox" checked={bulk.isSelected(a.id)}
+                        onChange={() => bulk.toggle(a.id)}
+                        aria-label={`Select application from ${a.applicant_name || 'applicant'}`} />
+                    </td>
                     <td className={styles.tdName}>
                       {a.applicant_name}
                       {isDuplicate(a) && <span className={styles.dupBadge}>Duplicate</span>}
@@ -220,7 +280,13 @@ export default function Applications() {
                       </span>
                     </td>
                     <td data-label="Resume">
-                      {a.has_resume ? <span className={styles.resumeTag}>Attached</span> : <span className={styles.tdMuted}>—</span>}
+                      {a.has_resume ? (
+                        <button type="button" className={styles.viewBtn} disabled={resumeOpening}
+                          onClick={() => openResume(a)}
+                          aria-label={`Open resume of ${a.applicant_name || 'applicant'}`}>
+                          Open resume
+                        </button>
+                      ) : <span className={styles.tdMuted}>—</span>}
                     </td>
                     <td className={styles.tdActions}>
                       <button className={styles.viewBtn} onClick={() => setSelected(a)}>View</button>
@@ -236,7 +302,8 @@ export default function Applications() {
 
       {selected && (
         <div className={styles.overlay} onClick={e => { if (e.target === e.currentTarget) closeModal() }}>
-          <div className={styles.modal}>
+          <div className={styles.modal} role="dialog" aria-modal="true"
+            aria-label={`Application from ${selected.applicant_name || 'applicant'}`}>
             <div className={styles.modalHeader}>
               <div>
                 <h2 className={styles.modalName}>
@@ -249,18 +316,24 @@ export default function Applications() {
               </div>
               <div className={styles.modalActions}>
                 {selected.has_resume && (
-                  <button className={styles.downloadBtn} onClick={() => downloadResume(selected)}>
-                    ↓ Download Resume
-                  </button>
+                  <>
+                    <button type="button" className={styles.downloadBtn} disabled={resumeOpening}
+                      onClick={() => openResume(selected)}>
+                      {resumeOpening ? 'Opening…' : 'Open Resume'}
+                    </button>
+                    <button type="button" className={styles.downloadBtn} onClick={() => downloadResume(selected)}>
+                      <span aria-hidden="true">↓</span> Download Resume
+                    </button>
+                  </>
                 )}
-                <button className={styles.closeBtn} onClick={closeModal} aria-label="Close">✕</button>
+                <button type="button" className={styles.closeBtn} onClick={closeModal} aria-label="Close application details"><span aria-hidden="true">✕</span></button>
               </div>
             </div>
 
             <div className={styles.modalBody}>
               <div className={styles.detailCol}>
                 <div className={styles.detailBlock}>
-                  <label className={styles.fieldLabel}>Contact</label>
+                  <p className={styles.fieldLabel}>Contact</p>
                   <div className={styles.contactRow}>
                     {selected.phone && <a className={styles.contactBtn} href={`tel:${digits(selected.phone)}`}>Call</a>}
                     {selected.phone && whatsappUrl(selected.phone) && (
@@ -271,8 +344,8 @@ export default function Applications() {
                 </div>
 
                 <div className={styles.detailBlock}>
-                  <label className={styles.fieldLabel}>Status</label>
-                  <select className={styles.statusSelect} value={selected.status}
+                  <label className={styles.fieldLabel} htmlFor="app-status">Status</label>
+                  <select id="app-status" className={styles.statusSelect} value={selected.status}
                     onChange={e => statusMutation.mutate({ id: selected.id, status: e.target.value })}
                     disabled={statusMutation.isPending}
                     style={{ color: STATUS_META[selected.status]?.color, borderColor: STATUS_META[selected.status]?.color }}>
@@ -284,26 +357,26 @@ export default function Applications() {
 
                 <div className={styles.detailGrid}>
                   <div className={styles.detailBlock}>
-                    <label className={styles.fieldLabel}>Applied For</label>
+                    <p className={styles.fieldLabel}>Applied For</p>
                     <p className={styles.fieldValue}>{selected.job_title || '—'}</p>
                   </div>
                   <div className={styles.detailBlock}>
-                    <label className={styles.fieldLabel}>Date</label>
+                    <p className={styles.fieldLabel}>Date</p>
                     <p className={styles.fieldValue}>{fmtDate(selected.applied_at || selected.created_at)}</p>
                   </div>
                   <div className={styles.detailBlock}>
-                    <label className={styles.fieldLabel}>Email</label>
+                    <p className={styles.fieldLabel}>Email</p>
                     <p className={styles.fieldValue}>{selected.email}</p>
                   </div>
                   <div className={styles.detailBlock}>
-                    <label className={styles.fieldLabel}>Phone</label>
+                    <p className={styles.fieldLabel}>Phone</p>
                     <p className={styles.fieldValue}>{selected.phone || '—'}</p>
                   </div>
                 </div>
 
                 {selected.cover_note && (
                   <div className={styles.detailBlock}>
-                    <label className={styles.fieldLabel}>Cover Letter</label>
+                    <p className={styles.fieldLabel}>Cover Letter</p>
                     <p className={styles.coverText}>{selected.cover_note}</p>
                   </div>
                 )}

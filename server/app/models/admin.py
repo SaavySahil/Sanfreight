@@ -13,6 +13,9 @@ class AdminUser(db.Model):
     name = db.Column(db.String(255))
     role = db.Column(db.String(20), default='admin', nullable=False)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
+    token_version = db.Column(db.Integer, default=0, nullable=False)  # bump = revoke all sessions
+    totp_secret = db.Column(db.String(64))  # plain column; never returned after setup
+    totp_enabled = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -35,6 +38,7 @@ class AdminUser(db.Model):
             'id': self.id, 'email': self.email, 'name': self.name,
             'role': self.role or 'admin',
             'is_active': True if self.is_active is None else bool(self.is_active),
+            'totp_enabled': bool(getattr(self, 'totp_enabled', False)),
             'created_at': self.created_at.isoformat() if self.created_at else None,
             'updated_at': self.updated_at.isoformat() if getattr(self,'updated_at',None) else None,
         }

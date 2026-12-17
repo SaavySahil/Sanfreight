@@ -128,3 +128,14 @@
 .menuToggle{min-width:44px;min-height:44px;margin-right:8px;border-radius:8px}
 .menuToggle:hover{background:var(--sidebar-hover)}
 @media(max-width:768px){.main{padding:24px 16px calc(32px + env(safe-area-inset-bottom))}.mobileHeader{padding:0 12px}}
+
+/* Session expiry warning: clean light modal, same as confirm dialogs. */
+.sessionOverlay{position:fixed;inset:0;background:rgba(15,23,42,.45);z-index:2500;display:flex;align-items:center;justify-content:center;padding:16px}
+.sessionModal{background:var(--surface);border:1px solid var(--border);border-radius:12px;width:min(440px,100%);padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.22)}
+.sessionTitle{font-size:17px;font-weight:700;color:var(--primary);margin-bottom:10px}
+.sessionMsg{font-size:13.5px;line-height:1.65;color:var(--text);margin-bottom:20px}
+.sessionActions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.sessionCancel{background:var(--surface);border:1px solid var(--border);color:var(--text-muted);padding:10px 18px;border-radius:var(--radius);font-size:13px;font-weight:500;min-height:44px}
+.sessionStay{background:var(--primary);border:none;color:#fff;padding:10px 20px;border-radius:var(--radius);font-size:13px;font-weight:600;min-height:44px}
+.sessionStay:hover{background:var(--primary-light)}
+.main:focus{outline:none}

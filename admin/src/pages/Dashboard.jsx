@@ -83,14 +83,14 @@ export default function Dashboard() {
     },
   ]
   if (totalViews != null) {
-    cards.push({ label: 'Total Views', to: '/articles', value: totalViews.toLocaleString('en-IN'), loading: false })
+    cards.push({ label: 'Total Views', to: '/analytics', value: totalViews.toLocaleString('en-IN'), loading: false })
   }
 
   return (
     <div>
       <div className={styles.headRow}>
         <h1 className={styles.heading}>Dashboard</h1>
-        <a className={styles.viewBtn} href={WEBSITE} target="_blank" rel="noreferrer">View Website ↗</a>
+        <a className={styles.viewBtn} href={WEBSITE} target="_blank" rel="noreferrer">View Website <span aria-hidden="true">↗</span></a>
       </div>
 
       <div className={styles.grid}>

@@ -5,6 +5,8 @@ import client from '../api/client.js'
 import StatusBadge from '../components/StatusBadge.jsx'
 import { SkeletonRow } from '../components/Skeleton.jsx'
 import ConfirmModal from '../components/ConfirmModal.jsx'
+import BulkBar from '../components/BulkBar.jsx'
+import { useBulkSelection } from '../hooks/useBulkSelection.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { asArray, articleStatus, articleUrl, fmtDate, fmtDateTime, serverError } from '../lib/helpers.js'
 import styles from './ListPage.module.css'
@@ -15,6 +17,7 @@ export default function Articles() {
   const [trashed, setTrashed] = useState(false)
   const [confirm, setConfirm] = useState(null) // {kind: 'trash'|'permanent', item}
   const [search, setSearch] = useState('')
+  const bulk = useBulkSelection()
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ['admin-articles', trashed ? 'trashed' : 'live'],
@@ -44,6 +47,16 @@ export default function Articles() {
     onError: err => addToast(serverError(err, 'Permanent delete failed'), 'error'),
   })
 
+  const bulkMutation = useMutation({
+    mutationFn: (action) => client.post('/api/admin/articles/bulk', { ids: bulk.ids, action }),
+    onSuccess: (_res, action) => {
+      invalidate()
+      bulk.clear()
+      addToast(`Bulk ${action} done`, 'success')
+    },
+    onError: err => addToast(serverError(err, 'Bulk action failed'), 'error'),
+  })
+
   const q = search.toLowerCase()
   const filtered = articles.filter(a =>
     !q || a.title?.toLowerCase().includes(q) || a.category?.toLowerCase().includes(q) || a.author?.toLowerCase().includes(q))
@@ -56,38 +69,67 @@ export default function Articles() {
       </div>
 
       <div className={styles.toolbar}>
-        <div className={styles.toggleRow} role="tablist" aria-label="Article list">
+        <div className={styles.toggleRow} role="group" aria-label="Article list">
           <button className={`${styles.toggleBtn} ${!trashed ? styles.toggleBtnActive : ''}`}
-            onClick={() => setTrashed(false)}>Articles</button>
+            onClick={() => { setTrashed(false); bulk.clear() }} aria-pressed={!trashed}>Articles</button>
           <button className={`${styles.toggleBtn} ${trashed ? styles.toggleBtnActive : ''}`}
-            onClick={() => setTrashed(true)}>Trash</button>
+            onClick={() => { setTrashed(true); bulk.clear() }} aria-pressed={trashed}>Trash</button>
         </div>
         <input className={styles.search} placeholder="Search articles…" value={search}
           onChange={e => setSearch(e.target.value)} aria-label="Search articles" />
         {search && <span className={styles.searchCount}>{filtered.length} result{filtered.length !== 1 ? 's' : ''}</span>}
       </div>
 
+      <BulkBar
+        count={bulk.count}
+        noun="article"
+        pending={bulkMutation.isPending}
+        onClear={bulk.clear}
+        onAction={action => bulkMutation.mutate(action)}
+        actions={trashed
+          ? [
+              { value: 'restore', label: 'Restore' },
+              { value: 'delete', label: 'Delete forever', danger: true, confirm: `Permanently delete ${bulk.count} article(s)? This cannot be undone.` },
+            ]
+          : [
+              { value: 'publish', label: 'Publish' },
+              { value: 'unpublish', label: 'Unpublish' },
+              { value: 'trash', label: 'Move to trash', danger: true },
+            ]}
+      />
+
       {error && (
-        <div className={styles.errorBox}>
+        <div className={styles.errorBox} role="alert">
           <span>{serverError(error, 'Could not load articles.')}</span>
           <button onClick={() => refetch()}>Retry</button>
         </div>
       )}
 
       {isLoading ? (
-        <div className={styles.table}>
+        <div className={styles.table} role="table" aria-label="Blog articles">
           {Array.from({ length: 5 }).map((_, i) => <SkeletonRow key={i} cols={5} />)}
         </div>
       ) : (
         <div className={styles.table}>
-          <div className={`${styles.row} ${styles.thead}`}>
-            <span className={styles.title}>Title</span><span>Category</span><span>Status</span>
+          <div className={`${styles.row} ${styles.thead}`} role="row">
+            <span className={styles.checkCell}>
+              <input type="checkbox" aria-label="Select all visible articles"
+                checked={bulk.allSelected(filtered.map(a => a.id))}
+                ref={el => { if (el) el.indeterminate = bulk.someSelected(filtered.map(a => a.id)) }}
+                onChange={() => bulk.toggleAll(filtered.map(a => a.id))} />
+            </span>
+            <span className={styles.title} role="columnheader">Title</span><span>Category</span><span>Status</span>
             <span>{trashed ? 'Deleted' : 'Published'}</span><span className={styles.actions}>Actions</span>
           </div>
           {filtered.map(a => {
             const status = articleStatus(a)
             return (
               <div key={a.id} className={styles.row}>
+                <span className={styles.checkCell}>
+                  <input type="checkbox" checked={bulk.isSelected(a.id)}
+                    onChange={() => bulk.toggle(a.id)}
+                    aria-label={`Select article ${a.title}`} />
+                </span>
                 <span className={styles.title}>{a.title}</span>
                 <span className={styles.muted} data-label="Category">{a.category || '—'}</span>
                 <span><StatusBadge value={status} /></span>

@@ -1,5 +1,6 @@
 import uuid
 import re
+import json
 from datetime import datetime
 from ..extensions import db
 
@@ -9,6 +10,14 @@ def _slugify(text):
     text = re.sub(r'[^\w\s-]', '', text)
     text = re.sub(r'[\s_-]+', '-', text)
     return text
+
+
+def _focal(raw):
+    try:
+        d = json.loads(raw) if raw else None
+        return {'x': float(d['x']), 'y': float(d['y'])} if isinstance(d, dict) else None
+    except Exception:
+        return None
 
 
 class Job(db.Model):
@@ -27,6 +36,7 @@ class Job(db.Model):
     meta_description = db.Column(db.String(500))
     og_image = db.Column(db.String(500))
     image_alt = db.Column(db.String(255))
+    image_focal = db.Column(db.Text)  # JSON {"x":0-100,"y":0-100}
     deleted_at = db.Column(db.DateTime, nullable=True)
     scheduled_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -69,6 +79,7 @@ class Job(db.Model):
             'is_active': self.is_active,
             'meta_title': self.meta_title, 'meta_description': self.meta_description,
             'og_image': self.og_image, 'image_alt': self.image_alt,
+            'image_focal': _focal(self.image_focal),
             'deleted_at': self.deleted_at.isoformat() if getattr(self,'deleted_at',None) else None,
             'scheduled_at': self.scheduled_at.isoformat() if getattr(self,'scheduled_at',None) else None,
             'status': self.status,
