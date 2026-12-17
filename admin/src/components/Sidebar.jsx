@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -32,6 +33,62 @@ export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [confirmLogout, setConfirmLogout] = useState(false)
+  const [profileOpen, setProfileOpen] = useState(false)
+  const [profilePos, setProfilePos] = useState(null)
+
+  function toggleProfile() {
+    if (profileOpen) { setProfileOpen(false); return }
+    const r = profileBtnRef.current?.getBoundingClientRect()
+    if (!r) return
+    const width = Math.min(260, window.innerWidth - 16)
+    setProfilePos({
+      left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)),
+      bottom: Math.max(8, window.innerHeight - r.top + 8),
+      width,
+    })
+    setProfileOpen(true)
+  }
+  const profileBtnRef = useRef(null)
+  const profileMenuRef = useRef(null)
+
+  useEffect(() => {
+    if (!profileOpen) return undefined
+    profileMenuRef.current?.querySelector('[role="menuitem"]')?.focus()
+    function onDoc(e) {
+      if (!profileMenuRef.current?.contains(e.target)
+        && !profileBtnRef.current?.contains(e.target)) setProfileOpen(false)
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setProfileOpen(false)
+        profileBtnRef.current?.focus()
+      }
+      if (e.key === 'Tab') setProfileOpen(false)
+      if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) {
+        e.preventDefault()
+        const items = [...(profileMenuRef.current?.querySelectorAll('[role="menuitem"]') || [])]
+        if (!items.length) return
+        const i = items.indexOf(document.activeElement)
+        const next = e.key === 'Home' ? 0
+          : e.key === 'End' ? items.length - 1
+          : e.key === 'ArrowDown' ? (i + 1) % items.length
+          : (i - 1 + items.length) % items.length
+        items[next].focus()
+      }
+    }
+    document.addEventListener('pointerdown', onDoc)
+    document.addEventListener('keydown', onKey, true)
+    const onResize = () => setProfileOpen(false)
+    window.addEventListener('resize', onResize)
+    window.addEventListener('scroll', onResize, true)
+    return () => {
+      document.removeEventListener('pointerdown', onDoc)
+      document.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('scroll', onResize, true)
+    }
+  }, [profileOpen])
   const isAdmin = !user?.role || user.role === 'admin'
   const roleLabel = isAdmin ? 'Admin' : 'Editor'
 
@@ -112,17 +169,46 @@ export default function Sidebar({ onClose, collapsed = false, onToggleCollapse }
             {!collapsed && <kbd>Ctrl B</kbd>}
           </button>
         )}
-        <div className={styles.accountRow} title={identity}>
-          <span className={styles.avatar} aria-hidden="true">{initials}</span>
-          {!collapsed && (
-            <span className={styles.accountText}>
-              <strong>{displayName}</strong>
-              <small>{roleLabel}</small>
-            </span>
-          )}
-          <button type="button" className={styles.logoutBtn} onClick={() => setConfirmLogout(true)}
-            aria-label="Logout" title="Logout">
-            <Icon name="logout" size={18} />
+        <div className={styles.accountWrap}>
+          {profileOpen && profilePos && createPortal(
+            <div ref={profileMenuRef} role="menu" aria-label="Account menu"
+              className={styles.profileMenu} style={profilePos}>
+              <div className={styles.profileHead}>
+                <span className={styles.avatar} aria-hidden="true">{initials}</span>
+                <span className={styles.accountText}>
+                  <strong>{displayName}</strong>
+                  {user?.email && <small>{user.email}</small>}
+                  <small>{roleLabel}</small>
+                </span>
+              </div>
+              <NavLink role="menuitem" to="/security" className={styles.profileItem}
+                onClick={() => { setProfileOpen(false); onClose?.(false) }}>
+                <Icon name="key" size={17} /> Security
+              </NavLink>
+              <hr className={styles.profileDivider} aria-hidden="true" />
+              <button type="button" role="menuitem"
+                className={`${styles.profileItem} ${styles.profileDanger}`}
+                onClick={() => { setProfileOpen(false); setConfirmLogout(true) }}>
+                <Icon name="logout" size={17} /> Log out
+              </button>
+            </div>, document.body)}
+          <button type="button" ref={profileBtnRef} className={styles.accountRow}
+            onClick={toggleProfile}
+            aria-haspopup="menu" aria-expanded={profileOpen}
+            aria-label={`Account menu for ${displayName}`} title={identity}>
+            <span className={styles.avatar} aria-hidden="true">{initials}</span>
+            {!collapsed && (
+              <span className={styles.accountText}>
+                <strong>{displayName}</strong>
+                <small>{roleLabel}</small>
+              </span>
+            )}
+            {!collapsed && (
+              <span className={`${styles.profileChevron} ${profileOpen ? styles.profileChevronOpen : ''}`}
+                aria-hidden="true">
+                <Icon name="chevron" size={15} />
+              </span>
+            )}
           </button>
         </div>
       </div>
