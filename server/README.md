@@ -55,7 +55,7 @@ similar all work. You'll need:
    for the full list. At minimum: `FLASK_ENV=production`, `SECRET_KEY`
    (a long random string — do not reuse the dev default), `DATABASE_URL`.
 3. **CORS**: the allow-list in `app/__init__.py` already covers
-   `*.vercel.app`, `*.onrender.com`, `*.pages.dev`, `*.github.io`, and
+   `*.vercel.app`, `*.pages.dev`, `*.github.io`, and
    localhost. If Sanfreight ends up on a custom domain outside those, add
    it to the `_ALWAYS_ALLOWED` regex.
 4. Point the two clients at the deployed URL:
@@ -65,8 +65,8 @@ similar all work. You'll need:
      variable (Vercel project settings — this repo's own `.env.example`
      documents it)
 
-None of this infrastructure (database, hosting service, DNS) is
-provisioned yet — the code is ready to point at it once it exists.
+Production runs on the VPS at `https://sanfreight-admin.leadvio.in`
+(SQLite, systemd service `sanfreight-cms`, Nginx same-origin `/api/`).
 
 ## CMS upgrade (17 Dec 2026, backend)
 

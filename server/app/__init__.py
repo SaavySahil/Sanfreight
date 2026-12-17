@@ -10,7 +10,6 @@ _ALWAYS_ALLOWED = re.compile(
     r'^https?://(localhost|127\.0\.0\.1)(:\d+)?$'
     r'|^https://[\w-]+\.vercel\.app$'
     r'|^https://[\w-]+\.pages\.dev$'
-    r'|^https://[\w-]+\.onrender\.com$'
     r'|^https://[\w-]+\.github\.io$'
 )
 

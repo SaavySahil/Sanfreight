@@ -3,7 +3,7 @@ import axios from 'axios'
 const h = window.location.hostname
 const fallbackAPI = (h === 'localhost' || h === '127.0.0.1')
     ? 'http://localhost:5000'
-    : 'https://sanfreight-api.onrender.com'
+    : ''
 
 export const API_BASE = import.meta.env.VITE_API_BASE || fallbackAPI
 

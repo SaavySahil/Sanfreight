@@ -33,8 +33,9 @@ This is a static Vite build (`npm run build` → `dist/`), deployable to
 Vercel, Netlify, or any static host. `vercel.json` is already set up for a
 Vercel deployment.
 
-Set the `VITE_API_BASE` environment variable at deploy time to the URL of
-your deployed backend (see `/server`'s README). The repo currently ships a
-placeholder (`https://sanfreight-api.onrender.com`) that does not exist yet
-— update `admin/.env.production` and/or the Vercel project's environment
-variables once the backend is actually deployed somewhere.
+The CMS API runs same-origin with the admin panel at
+`https://sanfreight-admin.leadvio.in` (admin + `/api/` on the VPS), so
+`admin/.env.production` ships `VITE_API_BASE=` (empty = same origin) and
+the client fallback is same-origin too. Only set `VITE_API_BASE` if the
+admin panel is ever hosted on a different origin than the API
+(`admin/vercel.json` already points a Vercel-hosted build at the VPS API).
