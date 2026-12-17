@@ -370,3 +370,8 @@
   .table thead th{z-index:40}
   .table thead th::before{content:"";position:absolute;left:0;right:0;top:-44px;height:44px;background:var(--bg);z-index:-1;pointer-events:none}
 }
+
+/* No stickiness (Sahil 18 Dec): table header static. */
+.table thead th{position:static;top:auto;z-index:auto;box-shadow:none}
+.table thead th::before{display:none}
+@media(min-width:1025px){.table thead th{position:static;top:auto;z-index:auto}.table thead th::before{display:none}}

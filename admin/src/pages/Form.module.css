@@ -276,3 +276,6 @@
 .formActions{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;z-index:40;box-shadow:0 -6px 18px rgba(30,41,59,.08);padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 .form{padding-bottom:28px}
 @media(max-width:640px){.formActions{padding-bottom:calc(14px + env(safe-area-inset-bottom))}}
+
+/* No stickiness (Sahil 18 Dec): save bar static at form end. */
+.formActions{position:static;bottom:auto;z-index:auto;background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}

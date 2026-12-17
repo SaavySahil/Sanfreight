@@ -174,3 +174,6 @@
   .modalActions { flex-direction: column-reverse; }
   .modalActions > * { width: 100%; }
 }
+
+/* No stickiness (Sahil 18 Dec): bulk bar static in flow. */
+.bar{position:static;bottom:auto;z-index:auto}

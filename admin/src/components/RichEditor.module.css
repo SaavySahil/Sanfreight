@@ -83,3 +83,8 @@
 .toolbar::before{content:"";position:absolute;left:-1px;right:-1px;top:-44px;height:44px;background:var(--bg);z-index:-1;pointer-events:none}
 @media(max-width:768px){.toolbar{top:var(--header-h,64px)}.toolbar::before{display:none}}
 .toolbar{margin:-1px -1px 0}
+
+/* No stickiness (Sahil 18 Dec): toolbar static, normal plain. */
+.toolbar{position:static;top:auto;z-index:auto;box-shadow:none}
+.toolbar::before{display:none}
+@media(max-width:768px){.toolbar{position:static;top:auto}}

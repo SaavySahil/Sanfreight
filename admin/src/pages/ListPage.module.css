@@ -286,3 +286,9 @@
     background:var(--bg);z-index:-1;pointer-events:none;
   }
 }
+
+/* No stickiness (Sahil 18 Dec): table header static. */
+@media(min-width:1025px){
+  .thead{position:static;top:auto;z-index:auto;box-shadow:none}
+  .thead::before{display:none}
+}
